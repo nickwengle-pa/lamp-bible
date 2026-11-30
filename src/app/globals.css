@@ -324,3 +324,25 @@
     animation: none;
   }
 }
+
+/* Advent card on the home page: flat drawing colors for light and dark. */
+.advent-home-card {
+  --advent-violet: #6e5585;
+  --advent-rose: #c98aa0;
+  --advent-christ: #fbf7ee;
+  --advent-christ-edge: #cdbfae;
+  --advent-wick: #5b524a;
+  --advent-flame: #e39b32;
+  --advent-green: #6f7a4c;
+  --advent-berry: #a2473a;
+}
+.dark .advent-home-card {
+  --advent-violet: #8c72a3;
+  --advent-rose: #c98aa0;
+  --advent-christ: #ede6d8;
+  --advent-christ-edge: #8f8476;
+  --advent-wick: #b5aa9c;
+  --advent-flame: #f0b04a;
+  --advent-green: #7e8a57;
+  --advent-berry: #b8584a;
+}

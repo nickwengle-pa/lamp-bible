@@ -42,6 +42,7 @@ import { linkifyScriptureInHtml } from "@/lib/scripture-links";
 import AskVesselChat from "./AskVesselChat";
 import RichNoteModal from "./RichNoteModal";
 import { isAdventSeason } from "@/lib/advent-data";
+import AdventHomeCard from "./plans/AdventHomeCard";
 import { useLocalClock } from "@/lib/useLocalClock";
 
 interface LibraryViewProps {
@@ -856,49 +857,9 @@ export default function LibraryView({
           </div>
         </button>
 
-        {/* Seasonal Highlight: Interactive Advent Wreath & Walking Path (Nov 15 – Jan 6 only) */}
-        {showAdventCard && (
-        <button
-          type="button"
-          onClick={() => onQuickNavigate("advent")}
-          className="relative w-full text-left overflow-hidden rounded-2xl p-3 sm:p-4 bg-gradient-to-r from-[#1A1326] via-[#2A1B33] to-[#2B1D12] border border-[#C4B5FD]/35 hover:border-[#F2CA7E]/70 text-[#FAF7F2] shadow-sm hover:shadow-md active:scale-[0.99] transition group"
-        >
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute right-10 -top-10 w-44 h-28 rounded-full bg-[radial-gradient(ellipse,rgba(251,191,36,0.28),transparent_70%)]"
-          />
-          <div className="relative z-10 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="h-10 w-10 rounded-xl bg-white/10 border border-[#F7D58A]/35 text-[#FDE68A] flex items-center justify-center shrink-0">
-                <Flame className="w-5 h-5 fill-[#F59E0B] text-[#FDE68A]" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-[#F2CA7E]">
-                    Advent Wreath &amp; Path
-                  </span>
-                  <span className="inline-flex items-center gap-1 ml-1" aria-hidden="true">
-                    <span className="w-2 h-2 rounded-full bg-[#8B5CF6]" />
-                    <span className="w-2 h-2 rounded-full bg-[#7C3AED]" />
-                    <span className="w-2 h-2 rounded-full bg-[#EC4899]" />
-                    <span className="w-2 h-2 rounded-full bg-[#9333EA]" />
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#FDE68A] ring-1 ring-[#F59E0B]" />
-                  </span>
-                </div>
-                <p className="font-serif text-sm sm:text-base font-semibold text-[#FAF7F2] leading-tight mt-0.5 truncate">
-                  Light the Candles &amp; Walk Today&apos;s Path
-                </p>
-                <p className="text-[11px] sm:text-xs text-[#DFD5EB]/85 truncate">
-                  5-candle wreath ceremony · Daily stepping stones to Christmas
-                </p>
-              </div>
-            </div>
-            <span className="px-3 py-1.5 rounded-full bg-[#F59E0B]/20 border border-[#FDE68A]/45 text-[#FDE68A] text-xs font-semibold shrink-0 group-hover:bg-[#F59E0B]/30 transition inline-flex items-center gap-1">
-              Walk Path
-              <ChevronRight className="w-3.5 h-3.5" />
-            </span>
-          </div>
-        </button>
+        {/* Seasonal: Advent reading plan (Nov 15 to Jan 6 only) */}
+        {showAdventCard && localNow && (
+          <AdventHomeCard now={localNow} onOpen={() => onQuickNavigate("advent")} />
         )}
 
         {/* Row 2: Asymmetric Middle — Tall Word & Guides (Left) + Stacked Capture Tools (Right) */}
