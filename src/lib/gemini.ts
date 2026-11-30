@@ -10,6 +10,11 @@ export interface GeminiPart {
     mimeType?: string;
     fileUri: string;
   };
+  videoMetadata?: {
+    startOffset?: string;
+    endOffset?: string;
+    fps?: number;
+  };
 }
 
 export interface GeminiRequestOptions {
