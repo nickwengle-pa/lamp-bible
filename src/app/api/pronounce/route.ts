@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getSessionUser } from "@/lib/auth";
 
 const ALLOWED_LANGS: Record<string, string> = {
   el: "el",
@@ -12,6 +13,9 @@ const ALLOWED_LANGS: Record<string, string> = {
 };
 
 export async function GET(req: NextRequest) {
+  if (!(await getSessionUser(req))) {
+    return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
+  }
   const { searchParams } = new URL(req.url);
   const rawText = (searchParams.get("text") || "").trim().slice(0, 80);
   const rawLang = (searchParams.get("lang") || "en").trim().toLowerCase();
@@ -54,7 +58,7 @@ export async function GET(req: NextRequest) {
       status: 200,
       headers: {
         "Content-Type": "audio/mpeg",
-        "Cache-Control": "public, max-age=86400",
+        "Cache-Control": "private, max-age=86400",
       },
     });
   } catch {

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createNote, getAllNotes } from "@/lib/storage";
 import { getSessionUser } from "@/lib/auth";
 import { StudyNote } from "@/lib/types";
-import { richHtmlToPlainText, sanitizeRichNoteHtml } from "@/lib/rich-text";
+import { cleanNoteFields, safeIsoDate, safeNoteId } from "@/lib/note-validation";
 
 export async function GET(request: Request) {
   try {
@@ -53,45 +53,29 @@ export async function POST(request: Request) {
     if (!user) {
       return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
     }
-    const body = (await request.json()) as Partial<StudyNote>;
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!body) {
+      return NextResponse.json({ error: "Invalid note." }, { status: 400 });
+    }
     const now = new Date().toISOString();
-
-    const safePersonalHtml = body.personalNotesHtml
-      ? sanitizeRichNoteHtml(body.personalNotesHtml, 50000)
-      : undefined;
-    const resolvedPersonalNotes =
-      body.personalNotes ||
-      (safePersonalHtml ? richHtmlToPlainText(safePersonalHtml) : "");
+    const fields = cleanNoteFields(body);
 
     const newNote: StudyNote = {
-      id: body.id || crypto.randomUUID(),
-      title: body.title?.trim() || "Untitled Study Note",
-      sourceType: body.sourceType || "manual",
-      series: body.series?.trim() || undefined,
-      speaker: body.speaker?.trim() || undefined,
-      churchOrChannel: body.churchOrChannel?.trim() || undefined,
-      sourceUrl: body.sourceUrl?.trim() || undefined,
-      thumbnailUrl: body.thumbnailUrl?.trim() || undefined,
-      createdAt: body.createdAt || now,
+      title: "Untitled Study Note",
+      sourceType: "manual",
+      tags: [],
+      summary: "",
+      keyThemes: [],
+      outline: [],
+      scriptureReferences: [],
+      actionableTakeaways: [],
+      reflectionQuestions: [],
+      personalNotes: "",
+      ...fields,
+      id: safeNoteId(body.id),
+      createdAt: safeIsoDate(body.createdAt, now),
       updatedAt: now,
-      pinned: Boolean(body.pinned),
-      tags: Array.isArray(body.tags) ? body.tags : [],
-      summary: body.summary || "",
-      keyThemes: Array.isArray(body.keyThemes) ? body.keyThemes : [],
-      outline: Array.isArray(body.outline) ? body.outline : [],
-      scriptureReferences: Array.isArray(body.scriptureReferences)
-        ? body.scriptureReferences
-        : [],
-      actionableTakeaways: Array.isArray(body.actionableTakeaways)
-        ? body.actionableTakeaways
-        : [],
-      reflectionQuestions: Array.isArray(body.reflectionQuestions)
-        ? body.reflectionQuestions
-        : [],
-      personalNotes: resolvedPersonalNotes,
-      personalNotesHtml: safePersonalHtml || undefined,
-      transcript: body.transcript || undefined,
-      durationSeconds: body.durationSeconds,
+      pinned: Boolean(fields.pinned),
     };
 
     const created = await createNote(newNote, user.id);

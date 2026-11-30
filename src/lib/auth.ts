@@ -8,6 +8,7 @@ interface VesselKV {
   list?(options?: {
     prefix?: string;
     cursor?: string;
+    limit?: number;
   }): Promise<{
     keys: { name: string }[];
     list_complete?: boolean;
@@ -19,7 +20,24 @@ interface StoredUser extends UserProfile {
   passwordHash: string;
   passwordSalt: string;
   googleSub?: string;
+  /** Bumped to sign out every device (tokens carry the version they were issued at). */
+  sessionVersion?: number;
 }
+
+/** An auth failure with a stable code the sign-in screen can show safely. */
+export class AuthError extends Error {
+  constructor(
+    public readonly code: string,
+    message: string
+  ) {
+    super(message);
+    this.name = "AuthError";
+  }
+}
+
+export const MIN_PASSWORD_LENGTH = 8;
+const GENERIC_LOGIN_ERROR =
+  "Email or password is incorrect. If you joined with Google, use Continue with Google.";
 
 interface AuthSettings {
   inviteCode?: string;
@@ -30,6 +48,12 @@ const USER_REC_PREFIX = "lamp_user_rec_";
 const USERS_MIGRATED_KEY = "lamp_users_migrated_v2";
 const AUTH_SETTINGS_KV_KEY = "lamp_auth_settings_v1";
 const INTERNAL_SESSION_SECRET_KV_KEY = "lamp_internal_session_secret_v1";
+// Lookup indexes so sign-in, sign-up and the app-load check never need kv.list()
+// (free KV allows only 1,000 list calls a day). Built once from the user records.
+const EMAIL_INDEX_PREFIX = "lamp_email_";
+const GSUB_INDEX_PREFIX = "lamp_gsub_";
+const USER_COUNT_KEY = "lamp_user_count_v1";
+const USER_INDEX_READY_KEY = "lamp_user_index_ready_v1";
 export const SESSION_COOKIE_NAME = "lamp_session";
 const SESSION_MAX_AGE_SEC = 60 * 60 * 24 * 30; // 30 days
 
@@ -58,6 +82,9 @@ function withSerializedWrite<T>(queueKey: string, fn: () => Promise<T>): Promise
     () => undefined
   );
   writeQueues.set(queueKey, tail);
+  tail.then(() => {
+    if (writeQueues.get(queueKey) === tail) writeQueues.delete(queueKey);
+  });
   return run;
 }
 
@@ -287,18 +314,115 @@ async function readUsers(): Promise<StoredUser[]> {
   return [...memoryUsers];
 }
 
-async function saveSingleUser(user: StoredUser, allUsersFallback: StoredUser[]): Promise<void> {
+/** True when KV supports per-record users and the lookup indexes. */
+function indexedKv(): VesselKV | null {
   const kv = getKv();
+  return kv && kv.list ? kv : null;
+}
+
+/**
+ * Builds the email / Google-id indexes and the user count from the existing
+ * user records, once. Additive only: no existing key is changed or removed.
+ */
+async function ensureUserIndex(kv: VesselKV): Promise<void> {
+  if ((await kv.get(USER_INDEX_READY_KEY)) === "1") return;
+  await withSerializedWrite("auth:user-index", async () => {
+    if ((await kv.get(USER_INDEX_READY_KEY)) === "1") return;
+    const users = await readUsers();
+    await Promise.all(
+      users.flatMap((u) => [
+        kv.put(`${EMAIL_INDEX_PREFIX}${u.email}`, u.id),
+        ...(u.googleSub ? [kv.put(`${GSUB_INDEX_PREFIX}${u.googleSub}`, u.id)] : []),
+      ])
+    );
+    await kv.put(USER_COUNT_KEY, String(users.length));
+    await kv.put(USER_INDEX_READY_KEY, "1");
+  });
+}
+
+async function getUserRecord(kv: VesselKV, userId: string): Promise<StoredUser | null> {
+  const raw = await kv.get(`${USER_REC_PREFIX}${userId}`);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as StoredUser;
+  } catch {
+    return null;
+  }
+}
+
+async function findUserByEmail(email: string): Promise<StoredUser | null> {
+  const kv = indexedKv();
   if (kv) {
-    if (kv.list) {
-      await kv.put(`${USER_REC_PREFIX}${user.id}`, JSON.stringify(user));
-      await kv.put(USERS_MIGRATED_KEY, "1");
-      return;
+    await ensureUsersMigrated(kv);
+    await ensureUserIndex(kv);
+    const id = await kv.get(`${EMAIL_INDEX_PREFIX}${email}`);
+    if (!id) return null;
+    const user = await getUserRecord(kv, id);
+    return user && user.email === email ? user : null;
+  }
+  const users = await readUsers();
+  return users.find((u) => u.email === email) || null;
+}
+
+async function findUserByGoogleSub(sub: string): Promise<StoredUser | null> {
+  const kv = indexedKv();
+  if (kv) {
+    await ensureUsersMigrated(kv);
+    await ensureUserIndex(kv);
+    const id = await kv.get(`${GSUB_INDEX_PREFIX}${sub}`);
+    if (!id) return null;
+    const user = await getUserRecord(kv, id);
+    return user && user.googleSub === sub ? user : null;
+  }
+  const users = await readUsers();
+  return users.find((u) => u.googleSub === sub) || null;
+}
+
+async function readUserCount(): Promise<number> {
+  const kv = indexedKv();
+  if (kv) {
+    await ensureUsersMigrated(kv);
+    await ensureUserIndex(kv);
+    const n = Number(await kv.get(USER_COUNT_KEY));
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+  return (await readUsers()).length;
+}
+
+/**
+ * First-user check. The count key says 0 only before anyone joins, so the one
+ * list call here happens at most during initial setup.
+ */
+async function hasNoUsers(): Promise<boolean> {
+  if ((await readUserCount()) > 0) return false;
+  const kv = indexedKv();
+  if (kv && kv.list) {
+    const res = await kv.list({ prefix: USER_REC_PREFIX, limit: 1 });
+    return (res.keys || []).length === 0;
+  }
+  return true;
+}
+
+/** Saves a user record and keeps its lookup indexes current. */
+async function saveUser(user: StoredUser, options: { isNew?: boolean } = {}): Promise<void> {
+  const kv = getKv();
+  if (kv && kv.list) {
+    await kv.put(`${USER_REC_PREFIX}${user.id}`, JSON.stringify(user));
+    await kv.put(USERS_MIGRATED_KEY, "1");
+    await kv.put(`${EMAIL_INDEX_PREFIX}${user.email}`, user.id);
+    if (user.googleSub) await kv.put(`${GSUB_INDEX_PREFIX}${user.googleSub}`, user.id);
+    if (options.isNew) {
+      const n = Number(await kv.get(USER_COUNT_KEY)) || 0;
+      await kv.put(USER_COUNT_KEY, String(n + 1));
     }
-    await kv.put(USERS_KV_KEY, JSON.stringify(allUsersFallback));
     return;
   }
-  memoryUsers = [...allUsersFallback];
+  const users = kv ? await readUsers() : [...memoryUsers];
+  const next = users.some((u) => u.id === user.id)
+    ? users.map((u) => (u.id === user.id ? user : u))
+    : [...users, user];
+  if (kv) await kv.put(USERS_KV_KEY, JSON.stringify(next));
+  else memoryUsers = next;
 }
 
 export async function getAuthSettings(): Promise<AuthSettings> {
@@ -334,8 +458,7 @@ export async function listAllProfiles(): Promise<UserProfile[]> {
 }
 
 export async function getUserCount(): Promise<number> {
-  const users = await readUsers();
-  return users.length;
+  return readUserCount();
 }
 
 export async function registerUser(input: {
@@ -356,13 +479,12 @@ export async function registerUser(input: {
   if (displayName.length < 2) {
     throw new Error("Please enter your name (at least 2 characters).");
   }
-  if (password.length < 6) {
-    throw new Error("Password must be at least 6 characters.");
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    throw new Error(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
   }
 
   return withSerializedWrite("auth:users", async () => {
-    const users = await readUsers();
-    const isFirstUser = users.length === 0;
+    const isFirstUser = await hasNoUsers();
 
     if (isFirstUser) {
       // Require a one-time owner credential before assigning initial administrator
@@ -401,11 +523,12 @@ export async function registerUser(input: {
       }
     }
 
-    if (users.some((u) => u.email === email)) {
+    if (await findUserByEmail(email)) {
       throw new Error(
         "An account with that email already exists. Try signing in."
       );
     }
+    const userCount = await readUserCount();
 
     const saltBytes = new Uint8Array(16);
     crypto.getRandomValues(saltBytes);
@@ -418,14 +541,14 @@ export async function registerUser(input: {
       displayName,
       church: input.church?.trim() || undefined,
       role: isFirstUser ? "admin" : "member",
-      avatarColor: AVATAR_COLORS[users.length % AVATAR_COLORS.length],
+      avatarColor: AVATAR_COLORS[userCount % AVATAR_COLORS.length],
       createdAt: new Date().toISOString(),
       passwordHash,
       passwordSalt,
+      sessionVersion: 0,
     };
 
-    const nextUsers = [...users, created];
-    await saveSingleUser(created, nextUsers);
+    await saveUser(created, { isNew: true });
 
     return { user: stripSecrets(created), isFirstUser };
   });
@@ -436,21 +559,18 @@ export async function authenticateUser(
   password: string
 ): Promise<UserProfile> {
   const email = emailRaw.trim().toLowerCase();
-  const users = await readUsers();
-  const found = users.find((u) => u.email === email);
-  if (!found) {
-    throw new Error("No account found with that email.");
-  }
-
-  if (!found.passwordHash || !found.passwordSalt) {
-    throw new Error(
-      "This account uses Google Sign-In. Click 'Continue with Google' to sign in."
-    );
+  const found = email ? await findUserByEmail(email) : null;
+  // Same message for an unknown email, a Google-only account and a wrong
+  // password, so the sign-in form cannot be used to discover who has an account.
+  if (!found || !found.passwordHash || !found.passwordSalt) {
+    // Spend comparable time so response timing does not reveal the difference.
+    await hashPassword(password || "x", "00000000000000000000000000000000");
+    throw new AuthError("invalid_credentials", GENERIC_LOGIN_ERROR);
   }
 
   const candidateHash = await hashPassword(password, found.passwordSalt);
   if (!timingSafeEqual(candidateHash, found.passwordHash)) {
-    throw new Error("Incorrect password. Please try again.");
+    throw new AuthError("invalid_credentials", GENERIC_LOGIN_ERROR);
   }
 
   return stripSecrets(found);
@@ -468,27 +588,39 @@ export async function authenticateOrRegisterGoogleUser(input: {
     input.displayName.trim() || email.split("@")[0] || "Lamp Member";
 
   if (!email || !email.includes("@")) {
-    throw new Error("Google did not return a valid verified email address.");
+    throw new AuthError("unverified_email", "Google did not return a valid verified email address.");
   }
 
   return withSerializedWrite("auth:users", async () => {
-    const users = await readUsers();
-    const existingIdx = users.findIndex(
-      (u) => u.googleSub === input.googleSub || u.email === email
-    );
-
-    if (existingIdx !== -1) {
-      const existing = users[existingIdx];
-      if (!existing.googleSub) {
-        const linked: StoredUser = { ...existing, googleSub: input.googleSub };
-        users[existingIdx] = linked;
-        await saveSingleUser(linked, users);
-        return { user: stripSecrets(linked), isFirstUser: false };
-      }
-      return { user: stripSecrets(existing), isFirstUser: false };
+    const bySub = await findUserByGoogleSub(input.googleSub);
+    if (bySub) {
+      return { user: stripSecrets(bySub), isFirstUser: false };
     }
 
-    const isFirstUser = users.length === 0;
+    const existing = await findUserByEmail(email);
+    if (existing) {
+      if (existing.googleSub && existing.googleSub !== input.googleSub) {
+        throw new AuthError(
+          "google_mismatch",
+          "This email is already linked to a different Google account."
+        );
+      }
+      // Google has just proved this person owns the inbox. A password account
+      // with the same email was never verified, so anyone could have created
+      // it: clear its password and end every existing session before linking,
+      // so whoever set that password can no longer get in.
+      const linked: StoredUser = {
+        ...existing,
+        googleSub: input.googleSub,
+        passwordHash: "",
+        passwordSalt: "",
+        sessionVersion: (existing.sessionVersion ?? 0) + 1,
+      };
+      await saveUser(linked);
+      return { user: stripSecrets(linked), isFirstUser: false };
+    }
+
+    const isFirstUser = await hasNoUsers();
     if (isFirstUser) {
       const configuredSetupKey = getConfiguredOwnerSetupKey();
       const kv = getKv();
@@ -502,12 +634,14 @@ export async function authenticateOrRegisterGoogleUser(input: {
       if (configuredSetupKey) {
         const supplied = (input.ownerSetupKey || "").trim();
         if (!supplied || !timingSafeEqual(supplied, configuredSetupKey)) {
-          throw new Error(
+          throw new AuthError(
+            "owner_key_required",
             "Valid Owner Setup Key is required to initialize the first administrator account."
           );
         }
       } else if (hasLegacyData) {
-        throw new Error(
+        throw new AuthError(
+          "owner_key_missing",
           "Existing library data detected. Configure OWNER_SETUP_KEY before claiming the initial Owner account."
         );
       }
@@ -520,26 +654,28 @@ export async function authenticateOrRegisterGoogleUser(input: {
           settings.inviteCode.trim().toLowerCase()
         )
       ) {
-        throw new Error(
+        throw new AuthError(
+          "invite_required",
           "An invite code is required to join. Enter the invite code before clicking Continue with Google."
         );
       }
     }
 
+    const userCount = await readUserCount();
     const created: StoredUser = {
       id: crypto.randomUUID(),
       email,
       displayName,
       role: isFirstUser ? "admin" : "member",
-      avatarColor: AVATAR_COLORS[users.length % AVATAR_COLORS.length],
+      avatarColor: AVATAR_COLORS[userCount % AVATAR_COLORS.length],
       createdAt: new Date().toISOString(),
       passwordHash: "",
       passwordSalt: "",
       googleSub: input.googleSub,
+      sessionVersion: 0,
     };
 
-    const nextUsers = [...users, created];
-    await saveSingleUser(created, nextUsers);
+    await saveUser(created, { isNew: true });
     return { user: stripSecrets(created), isFirstUser };
   });
 }
@@ -551,33 +687,90 @@ export async function deleteMemberUser(
   if (targetUserId === actingAdminId) {
     throw new Error("You cannot remove your own Owner account.");
   }
-
   return withSerializedWrite("auth:users", async () => {
-    const users = await readUsers();
-    const target = users.find((u) => u.id === targetUserId);
+    const kv = indexedKv();
+    const target = kv
+      ? await getUserRecord(kv, targetUserId)
+      : (await readUsers()).find((u) => u.id === targetUserId) || null;
     if (!target) return false;
     if (target.role === "admin") {
       throw new Error("Owner accounts cannot be removed here.");
     }
-
-    const kv = getKv();
-    if (kv && kv.list) {
-      const key = `${USER_REC_PREFIX}${targetUserId}`;
-      if (kv.delete) {
-        await kv.delete(key);
-      } else {
-        await kv.put(key, "");
-      }
-      return true;
-    }
-
-    const filtered = users.filter((u) => u.id !== targetUserId);
-    if (kv) {
-      await kv.put(USERS_KV_KEY, JSON.stringify(filtered));
-    } else {
-      memoryUsers = filtered;
-    }
+    await removeUserAndData(target);
     return true;
+  });
+}
+
+/**
+ * Deletes a member's own account (not the Owner's) along with every note,
+ * highlight and plan record stored under their id.
+ */
+export async function deleteOwnAccount(userId: string): Promise<boolean> {
+  return withSerializedWrite("auth:users", async () => {
+    const kv = indexedKv();
+    const target = kv
+      ? await getUserRecord(kv, userId)
+      : (await readUsers()).find((u) => u.id === userId) || null;
+    if (!target) return false;
+    if (target.role === "admin") {
+      throw new Error(
+        "The Owner account can't be deleted here, because the group would be left without an Owner."
+      );
+    }
+    await removeUserAndData(target);
+    return true;
+  });
+}
+
+async function removeUserAndData(target: StoredUser): Promise<void> {
+  const kv = getKv();
+  if (kv && kv.list) {
+    const del = async (key: string) => {
+      if (kv.delete) await kv.delete(key);
+      else await kv.put(key, "");
+    };
+    const dataKeys = await listAllKeys(kv, `lamp_u_${target.id}_`);
+    for (const key of dataKeys) await del(key);
+    await del(`${USER_REC_PREFIX}${target.id}`);
+    await del(`${EMAIL_INDEX_PREFIX}${target.email}`);
+    if (target.googleSub) await del(`${GSUB_INDEX_PREFIX}${target.googleSub}`);
+    const n = Number(await kv.get(USER_COUNT_KEY)) || 0;
+    await kv.put(USER_COUNT_KEY, String(Math.max(0, n - 1)));
+    return;
+  }
+  const filtered = (await readUsers()).filter((u) => u.id !== target.id);
+  if (kv) await kv.put(USERS_KV_KEY, JSON.stringify(filtered));
+  else memoryUsers = filtered;
+}
+
+/** Every KV record stored under a user's id, for "Download my data". */
+export async function exportUserRecords(userId: string): Promise<Record<string, unknown>> {
+  const kv = getKv();
+  const out: Record<string, unknown> = {};
+  if (!kv || !kv.list) return out;
+  const keys = await listAllKeys(kv, `lamp_u_${userId}_`);
+  const values = await Promise.all(keys.map((k) => kv.get(k)));
+  keys.forEach((k, i) => {
+    const raw = values[i];
+    if (!raw) return;
+    try {
+      out[k] = JSON.parse(raw);
+    } catch {
+      out[k] = raw;
+    }
+  });
+  return out;
+}
+
+/** Signs the user out on every device by invalidating all issued tokens. */
+export async function revokeAllSessions(userId: string): Promise<void> {
+  await withSerializedWrite("auth:users", async () => {
+    const kv = indexedKv();
+    const user = kv
+      ? await getUserRecord(kv, userId)
+      : (await readUsers()).find((u) => u.id === userId) || null;
+    if (!user) return;
+    await saveUser({ ...user, sessionVersion: (user.sessionVersion ?? 0) + 1 });
   });
 }
 
@@ -586,12 +779,14 @@ export async function updateUserProfile(
   updates: { displayName?: string; church?: string }
 ): Promise<UserProfile | null> {
   return withSerializedWrite("auth:users", async () => {
-    const users = await readUsers();
-    const idx = users.findIndex((u) => u.id === userId);
-    if (idx === -1) return null;
+    const kv = indexedKv();
+    const current = kv
+      ? await getUserRecord(kv, userId)
+      : (await readUsers()).find((u) => u.id === userId) || null;
+    if (!current) return null;
 
     const updated: StoredUser = {
-      ...users[idx],
+      ...current,
       ...(updates.displayName?.trim()
         ? { displayName: updates.displayName.trim() }
         : {}),
@@ -599,16 +794,19 @@ export async function updateUserProfile(
         ? { church: updates.church.trim() || undefined }
         : {}),
     };
-    users[idx] = updated;
-
-    await saveSingleUser(updated, users);
+    await saveUser(updated);
     return stripSecrets(updated);
   });
 }
 
 export async function createSessionToken(userId: string): Promise<string> {
+  const kv = indexedKv();
+  const record = kv
+    ? await getUserRecord(kv, userId)
+    : (await readUsers()).find((u) => u.id === userId) || null;
   const payload = JSON.stringify({
     uid: userId,
+    sv: record?.sessionVersion ?? 0,
     exp: Math.floor(Date.now() / 1000) + SESSION_MAX_AGE_SEC,
   });
   const payloadB64 = toBase64Url(payload);
@@ -663,6 +861,7 @@ export async function getSessionUser(request: Request): Promise<UserProfile | nu
 
     const parsed = JSON.parse(fromBase64Url(payloadB64)) as {
       uid?: string;
+      sv?: number;
       exp?: number;
     };
     if (!parsed.uid || !parsed.exp) return null;
@@ -671,20 +870,16 @@ export async function getSessionUser(request: Request): Promise<UserProfile | nu
     const kv = getKv();
     if (kv && kv.list) {
       await ensureUsersMigrated(kv);
-      const raw = await kv.get(`${USER_REC_PREFIX}${parsed.uid}`);
-      if (raw) {
-        try {
-          return stripSecrets(JSON.parse(raw) as StoredUser);
-        } catch {
-          return null;
-        }
-      }
-      return null;
+      const record = await getUserRecord(kv, parsed.uid);
+      if (!record) return null;
+      if ((record.sessionVersion ?? 0) !== (parsed.sv ?? 0)) return null;
+      return stripSecrets(record);
     }
 
     const users = await readUsers();
     const found = users.find((u) => u.id === parsed.uid);
-    return found ? stripSecrets(found) : null;
+    if (!found || (found.sessionVersion ?? 0) !== (parsed.sv ?? 0)) return null;
+    return stripSecrets(found);
   } catch {
     return null;
   }

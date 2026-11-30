@@ -65,8 +65,8 @@ export async function PUT(request: Request) {
       updatedAt: new Date().toISOString(),
     };
 
-    const highlights = await upsertHighlight(entry, user.id);
-    return NextResponse.json({ highlights, highlight: entry });
+    const highlight = await upsertHighlight(entry, user.id);
+    return NextResponse.json({ highlight });
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Failed to save highlight";
@@ -85,8 +85,8 @@ export async function DELETE(request: Request) {
     if (!key) {
       return NextResponse.json({ error: "Missing key" }, { status: 400 });
     }
-    const highlights = await deleteHighlight(key, user.id);
-    return NextResponse.json({ highlights });
+    await deleteHighlight(key, user.id);
+    return NextResponse.json({ ok: true, key });
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Failed to delete highlight";

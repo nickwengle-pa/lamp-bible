@@ -21,16 +21,15 @@ export async function GET(request: Request) {
         models: [
           {
             id: DEFAULT_GEMINI_MODEL,
-            label: "Gemini 3.8 Flash (Recommended)",
+            label: "Gemini Flash-Lite, latest (Recommended)",
           },
         ],
       });
     }
 
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models?pageSize=100&key=${encodeURIComponent(
-        apiKey
-      )}`
+      "https://generativelanguage.googleapis.com/v1beta/models?pageSize=100",
+      { headers: { "x-goog-api-key": apiKey } }
     );
 
     if (!res.ok) {
@@ -38,7 +37,7 @@ export async function GET(request: Request) {
         models: [
           {
             id: DEFAULT_GEMINI_MODEL,
-            label: "Gemini 3.8 Flash (Recommended)",
+            label: "Gemini Flash-Lite, latest (Recommended)",
           },
         ],
       });
@@ -85,7 +84,7 @@ export async function GET(request: Request) {
     if (filtered.length === 0) {
       filtered.push({
         id: DEFAULT_GEMINI_MODEL,
-        label: "Gemini 3.8 Flash (Recommended)",
+        label: "Gemini Flash-Lite, latest (Recommended)",
       });
     }
 
@@ -95,7 +94,7 @@ export async function GET(request: Request) {
       models: [
         {
           id: DEFAULT_GEMINI_MODEL,
-          label: "Gemini 3.8 Flash (Recommended)",
+          label: "Gemini Flash-Lite, latest (Recommended)",
         },
       ],
     });

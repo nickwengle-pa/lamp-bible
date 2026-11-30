@@ -16,14 +16,36 @@ import {
   Sun,
   Captions,
   FolderOpen,
+  Download,
+  HardDrive,
+  RotateCcw,
 } from "lucide-react";
 import { AppSettings, StudyNote } from "@/lib/types";
 import { formatDuration } from "@/lib/client-api";
+import {
+  RecoveredRecording,
+  SermonDraftFields,
+  appendRecordingChunk,
+  clearSermonDraft,
+  clearUserRecordings,
+  deleteRecordingSession,
+  loadPendingRecording,
+  loadSermonDraft,
+  saveSermonDraft,
+  startRecordingSession,
+  updateRecordingSeconds,
+} from "@/lib/recording-store";
 
 interface SermonRecorderViewProps {
   settings: AppSettings;
+  /** Scopes the on-device backup so another person on this device never sees it. */
+  userId: string;
   existingSeries?: string[];
   onNoteCreated: (note: StudyNote) => void;
+  /** Called when the background transcript finishes and the note is updated. */
+  onNoteUpdated?: (note: StudyNote) => void;
+  /** Short message for the app-wide notice bar. */
+  onNotice?: (message: string) => void;
   onOpenSettings: () => void;
   onRecordingStatusChange?: (status: {
     isRecording: boolean;
@@ -44,10 +66,63 @@ type SpeechRecInstance = {
   stop: () => void;
 };
 
+interface PendingRecovery {
+  recording: RecoveredRecording | null;
+  draft: (SermonDraftFields & { updatedAt: string }) | null;
+}
+
+function audioExtension(mime: string): string {
+  const clean = (mime || "audio/webm").split(";")[0];
+  if (clean.includes("mp4") || clean.includes("m4a") || clean.includes("aac")) return "m4a";
+  if (clean.includes("mpeg") || clean.includes("mp3")) return "mp3";
+  if (clean.includes("wav")) return "wav";
+  if (clean.includes("ogg")) return "ogg";
+  return "webm";
+}
+
+function describeSavedAt(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "earlier";
+  return d.toLocaleString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+/** Reads a response that may not be JSON (a 413 or 502 page, for example). */
+async function readJsonSafely<T>(res: Response): Promise<Partial<T> & { error?: string }> {
+  const raw = await res.text().catch(() => "");
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw) as Partial<T> & { error?: string };
+  } catch {
+    return {};
+  }
+}
+
+function sermonErrorForStatus(status: number): string {
+  if (status === 413) {
+    return "That recording is too large to send. Download it, compress it to a voice bitrate (MP3 or M4A at 32 to 64 kbps), and upload it again.";
+  }
+  if (status === 429) {
+    return "You've reached today's AI limit. Your recording is still here, so you can try again tomorrow or download it.";
+  }
+  if (status === 401) {
+    return "Your sign-in expired. Sign in again; your recording is still saved on this device.";
+  }
+  return `The server couldn't process this sermon (error ${status}). Your recording is still here, so you can try again or download it.`;
+}
+
 export default function SermonRecorderView({
   settings,
+  userId,
   existingSeries = [],
   onNoteCreated,
+  onNoteUpdated,
+  onNotice,
   onOpenSettings,
   onRecordingStatusChange,
 }: SermonRecorderViewProps) {
@@ -79,6 +154,15 @@ export default function SermonRecorderView({
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // On-device backup state
+  const [pendingRecovery, setPendingRecovery] = useState<PendingRecovery | null>(null);
+  const [draftPersistReady, setDraftPersistReady] = useState(false);
+  const [backupActive, setBackupActive] = useState(false);
+  const [backupFailed, setBackupFailed] = useState(false);
+  const recSessionIdRef = useRef<string | null>(null);
+  const chunkSeqRef = useRef(0);
+  const secondsRef = useRef(0);
+
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
@@ -95,6 +179,89 @@ export default function SermonRecorderView({
   useEffect(() => {
     audioUrlRef.current = audioUrl;
   }, [audioUrl]);
+
+  useEffect(() => {
+    secondsRef.current = seconds;
+  }, [seconds]);
+
+  // Look for an unfinished sermon left on this device (crash, refresh, closed tab).
+  useEffect(() => {
+    let cancelled = false;
+    setDraftPersistReady(false);
+    setPendingRecovery(null);
+    (async () => {
+      const [recording, draft] = await Promise.all([
+        loadPendingRecording(userId),
+        loadSermonDraft(userId),
+      ]);
+      if (cancelled) return;
+      if (recording || draft) {
+        setPendingRecovery({ recording, draft });
+      } else {
+        setDraftPersistReady(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  // Keep the typed draft on this device as it changes (not while a recovery
+  // choice is pending, so an empty form never overwrites the saved draft).
+  useEffect(() => {
+    if (!draftPersistReady) return;
+    const t = setTimeout(() => {
+      saveSermonDraft(userId, {
+        title,
+        speaker,
+        church,
+        series,
+        rawNotes,
+        liveTranscript,
+      });
+    }, 800);
+    return () => clearTimeout(t);
+  }, [draftPersistReady, userId, title, speaker, church, series, rawNotes, liveTranscript]);
+
+  const recoverSavedSermon = ({ includeAudio = true }: { includeAudio?: boolean } = {}) => {
+    const pending = pendingRecovery;
+    if (!pending) return;
+    if (pending.draft) {
+      setTitle((v) => v || pending.draft!.title);
+      setSpeaker((v) => v || pending.draft!.speaker);
+      setChurch((v) => v || pending.draft!.church);
+      setSeries((v) => v || pending.draft!.series);
+      setRawNotes((v) => (v ? `${pending.draft!.rawNotes}\n${v}` : pending.draft!.rawNotes));
+      setLiveTranscript((v) =>
+        v ? `${pending.draft!.liveTranscript} ${v}` : pending.draft!.liveTranscript
+      );
+    }
+    if (includeAudio && pending.recording && !isRecordingRef.current) {
+      const rec = pending.recording;
+      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+      if (recSessionIdRef.current && recSessionIdRef.current !== rec.id) {
+        deleteRecordingSession(recSessionIdRef.current);
+      }
+      recSessionIdRef.current = rec.id;
+      setAudioBlob(rec.blob);
+      setAudioUrl(URL.createObjectURL(rec.blob));
+      setSeconds(rec.seconds);
+      const mb = (rec.blob.size / (1024 * 1024)).toFixed(1);
+      setAudioFileName(
+        `Recovered recording (${formatDuration(rec.seconds) || "clip"} · ${mb} MB)`
+      );
+    }
+    setPendingRecovery(null);
+    setDraftPersistReady(true);
+  };
+
+  const discardSavedSermon = () => {
+    const pending = pendingRecovery;
+    if (pending?.recording) deleteRecordingSession(pending.recording.id);
+    if (pending?.draft) clearSermonDraft(userId);
+    setPendingRecovery(null);
+    setDraftPersistReady(true);
+  };
 
   useEffect(() => {
     onRecordingStatusChange?.({
@@ -275,21 +442,52 @@ export default function SermonRecorderView({
           })
         : new MediaRecorder(stream);
 
+      // A new clip replaces the one in memory, so drop that clip's backup too.
+      if (recSessionIdRef.current) {
+        deleteRecordingSession(recSessionIdRef.current);
+        recSessionIdRef.current = null;
+      }
+      // Starting fresh while an old sermon waits for recovery: bring back its
+      // typed notes (so nothing typed is lost) and keep its audio backup on
+      // the device until a sermon is saved or a week passes.
+      if (pendingRecovery) recoverSavedSermon({ includeAudio: false });
+      const sessionMime = recorder.mimeType || preferredMime || "audio/webm";
+      const sessionId = await startRecordingSession(userId, sessionMime);
+      recSessionIdRef.current = sessionId;
+      chunkSeqRef.current = 0;
+      setBackupActive(Boolean(sessionId));
+      setBackupFailed(false);
+
       chunksRef.current = [];
       recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) chunksRef.current.push(e.data);
+        if (e.data.size === 0) return;
+        chunksRef.current.push(e.data);
+        const id = recSessionIdRef.current;
+        if (!id) return;
+        const seq = chunkSeqRef.current++;
+        appendRecordingChunk(id, seq, e.data, secondsRef.current).then((ok) => {
+          if (!ok) {
+            setBackupFailed(true);
+            setBackupActive(false);
+          }
+        });
       };
       recorder.onstop = () => {
-        const mime = recorder.mimeType || "audio/webm";
+        const mime = recorder.mimeType || sessionMime;
         const blob = new Blob(chunksRef.current, { type: mime });
-        if (audioUrl) URL.revokeObjectURL(audioUrl);
+        if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
         const url = URL.createObjectURL(blob);
+        const finalSeconds = secondsRef.current;
         setAudioBlob(blob);
         setAudioUrl(url);
         const mb = (blob.size / (1024 * 1024)).toFixed(1);
         setAudioFileName(
-          `Live Sermon (${formatDuration(seconds) || "clip"} · ${mb} MB)`
+          `Live Sermon (${formatDuration(finalSeconds) || "clip"} · ${mb} MB)`
         );
+        if (recSessionIdRef.current) {
+          updateRecordingSeconds(recSessionIdRef.current, finalSeconds);
+        }
+        setBackupActive(false);
         cleanupAudioResources();
         setLevels(new Array(24).fill(12));
       };
@@ -358,7 +556,13 @@ export default function SermonRecorderView({
       return;
     }
     setError(null);
-    if (audioUrl) URL.revokeObjectURL(audioUrl);
+    if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+    // An uploaded file already lives on the device, so no backup is needed,
+    // and it replaces any recorded clip (and that clip's backup).
+    if (recSessionIdRef.current) {
+      deleteRecordingSession(recSessionIdRef.current);
+      recSessionIdRef.current = null;
+    }
     setAudioBlob(file);
     setAudioUrl(URL.createObjectURL(file));
     const mb = (file.size / (1024 * 1024)).toFixed(1);
@@ -366,7 +570,11 @@ export default function SermonRecorderView({
   };
 
   const clearAudio = () => {
-    if (audioUrl) URL.revokeObjectURL(audioUrl);
+    if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+    if (recSessionIdRef.current) {
+      deleteRecordingSession(recSessionIdRef.current);
+      recSessionIdRef.current = null;
+    }
     setAudioBlob(null);
     setAudioUrl(null);
     setAudioFileName(null);
@@ -436,12 +644,19 @@ export default function SermonRecorderView({
         body: form,
       });
 
-      const data = (await res.json()) as { note?: StudyNote; error?: string };
+      const data = await readJsonSafely<{
+        note: StudyNote;
+        transcriptJob: { fileName: string; fileUri: string; mimeType: string };
+      }>(res);
       if (!res.ok || !data.note) {
-        throw new Error(data.error || "Failed to structure sermon notes.");
+        throw new Error(
+          data.error || (res.ok ? "Failed to structure sermon notes." : sermonErrorForStatus(res.status))
+        );
       }
+      const note = data.note;
 
-      // Reset draft cleanly now that the sermon has been saved to the Library
+      // Reset draft cleanly now that the sermon has been saved to the Library,
+      // and drop the on-device backup that kept it safe until now.
       clearAudio();
       setTitle("");
       setSpeaker("");
@@ -450,12 +665,41 @@ export default function SermonRecorderView({
       setRawNotes("");
       setLiveTranscript("");
       setInterimCaption("");
+      clearUserRecordings(userId);
+      clearSermonDraft(userId);
 
-      onNoteCreated(data.note);
+      onNoteCreated(note);
+
+      if (data.transcriptJob) {
+        requestTranscript(note, data.transcriptJob, headers);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
       setProcessing(false);
+    }
+  };
+
+  /** The full transcript is written in a second, slower request after the notes. */
+  const requestTranscript = async (
+    note: StudyNote,
+    job: { fileName: string; fileUri: string; mimeType: string },
+    headers: Record<string, string>
+  ) => {
+    try {
+      const res = await fetch("/api/ai/sermon/transcript", {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ noteId: note.id, ...job }),
+      });
+      const data = await readJsonSafely<{ note: StudyNote }>(res);
+      if (!res.ok || !data.note) throw new Error(data.error || `error ${res.status}`);
+      onNoteUpdated?.(data.note);
+      onNotice?.(`The full transcript for "${data.note.title}" is ready.`);
+    } catch {
+      onNotice?.(
+        `Your sermon notes saved, but the full transcript for "${note.title}" didn't finish.`
+      );
     }
   };
 
@@ -490,6 +734,37 @@ export default function SermonRecorderView({
         </div>
       )}
 
+      {pendingRecovery && !isRecording && (
+        <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 p-4 flex flex-col sm:flex-row sm:items-center gap-3 text-sm text-amber-900 dark:text-amber-100">
+          <RotateCcw className="w-5 h-5 shrink-0" />
+          <p className="flex-1">
+            We kept an unfinished sermon on this device
+            {pendingRecovery.recording
+              ? `: a ${formatDuration(pendingRecovery.recording.seconds) || "short"} recording from ${describeSavedAt(pendingRecovery.recording.updatedAt)}`
+              : pendingRecovery.draft
+              ? `: notes from ${describeSavedAt(pendingRecovery.draft.updatedAt)}`
+              : ""}
+            {pendingRecovery.recording && pendingRecovery.draft ? ", with your notes" : ""}.
+          </p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => recoverSavedSermon()}
+              className="px-3.5 py-2 rounded-xl bg-[#9A6B24] hover:bg-[#7B531A] text-white text-xs font-semibold"
+            >
+              Recover
+            </button>
+            <button
+              type="button"
+              onClick={discardSavedSermon}
+              className="px-3.5 py-2 rounded-xl border border-amber-300 dark:border-amber-800 text-xs font-medium hover:bg-amber-100 dark:hover:bg-amber-900/40"
+            >
+              Discard
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Recorder Console Card */}
       <div className="rounded-3xl bg-[#FDFCFA] dark:bg-[#1D1A17] border border-[#E6DCCB] dark:border-[#2F2A24] p-6 sm:p-8 shadow-sm">
         <div className="flex flex-col items-center text-center">
@@ -518,6 +793,23 @@ export default function SermonRecorderView({
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900 text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
                 <Sun className="w-3 h-3" />
                 Screen Awake
+              </span>
+            )}
+
+            {isRecording && backupActive && (
+              <span
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900 text-[11px] font-medium text-emerald-800 dark:text-emerald-300"
+                title="If this tab closes or the phone restarts, you can recover the recording here."
+              >
+                <HardDrive className="w-3 h-3" />
+                Backed up on this device
+              </span>
+            )}
+
+            {isRecording && backupFailed && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-[11px] font-medium text-amber-800 dark:text-amber-200">
+                <AlertCircle className="w-3 h-3" />
+                No device backup: keep this tab open
               </span>
             )}
 
@@ -652,8 +944,20 @@ export default function SermonRecorderView({
                 </p>
                 <audio controls src={audioUrl} className="w-full h-8" />
               </div>
+              <a
+                href={audioUrl}
+                download={`sermon-${new Date().toISOString().slice(0, 10)}.${audioExtension(
+                  audioBlob?.type || "audio/webm"
+                )}`}
+                className="p-2 rounded-lg text-[#7B531A] dark:text-[#DFB164] hover:bg-[#F2ECE1] dark:hover:bg-[#2A2520] transition"
+                title="Download audio"
+                aria-label="Download audio"
+              >
+                <Download className="w-4 h-4" />
+              </a>
               <button
                 onClick={clearAudio}
+                aria-label="Remove audio"
                 className="p-2 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
                 title="Remove audio"
               >

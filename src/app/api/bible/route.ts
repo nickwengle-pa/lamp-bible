@@ -2,6 +2,13 @@ import { NextResponse } from "next/server";
 import { env } from "cloudflare:workers";
 import { BibleChapterResponse, BibleVerse } from "@/lib/types";
 import { BIBLE_BOOKS, parseScriptureReference } from "@/lib/bible-books";
+import { getSessionUser } from "@/lib/auth";
+import { ESV_COPYRIGHT } from "@/lib/bible-copyright";
+
+/** Public-domain / openly licensed text can be cached by browsers and the edge. */
+const PUBLIC_CACHE = "public, max-age=86400, s-maxage=604800";
+/** Licensed text: only the signed-in reader's browser may keep it, briefly. */
+const PRIVATE_CACHE = "private, max-age=3600";
 
 const chapterCache = new Map<string, BibleChapterResponse>();
 
@@ -93,6 +100,10 @@ async function fetchApiBiblePassage(
     data?: {
       reference?: string;
       content?: string;
+      copyright?: string;
+    };
+    meta?: {
+      fumsId?: string;
     };
   };
 
@@ -110,6 +121,8 @@ async function fetchApiBiblePassage(
     translation_name: meta.name,
     verses,
     text: verses.map((v) => v.text).join(" "),
+    copyright: payload.data?.copyright?.replace(/\s+/g, " ").trim() || `${meta.name}. Used by permission. All rights reserved.`,
+    ...(payload.meta?.fumsId ? { fumsId: payload.meta.fumsId } : {}),
   };
 }
 
@@ -219,6 +232,7 @@ async function fetchEsvPassage(
     translation_name: "English Standard Version (ESV)",
     verses,
     text: fullText,
+    copyright: ESV_COPYRIGHT,
   };
 }
 
@@ -299,6 +313,19 @@ export async function GET(request: Request) {
     const translation =
       searchParams.get("translation")?.trim().toLowerCase() || "bsb";
 
+    // Licensed translations use the owner's API keys: members only.
+    const isLicensed = translation === "esv" || translation in API_BIBLE_VERSIONS;
+    if (isLicensed && !(await getSessionUser(request))) {
+      return NextResponse.json(
+        { error: "Please sign in to read this translation." },
+        { status: 401 }
+      );
+    }
+    const json = (data: BibleChapterResponse) =>
+      NextResponse.json(data, {
+        headers: { "Cache-Control": isLicensed ? PRIVATE_CACHE : PUBLIC_CACHE },
+      });
+
     if (translation in API_BIBLE_VERSIONS) {
       const apiBibleKey = resolveApiBibleKey(request);
       if (!apiBibleKey) {
@@ -312,7 +339,7 @@ export async function GET(request: Request) {
 
       const cacheKey = `${translation}::${passage.toLowerCase()}`;
       const cached = chapterCache.get(cacheKey);
-      if (cached) return NextResponse.json(cached);
+      if (cached) return json(cached);
 
       const data = await fetchApiBiblePassage(passage, translation, apiBibleKey);
       if (chapterCache.size > 200) {
@@ -320,13 +347,13 @@ export async function GET(request: Request) {
         if (firstKey) chapterCache.delete(firstKey);
       }
       chapterCache.set(cacheKey, data);
-      return NextResponse.json(data);
+      return json(data);
     }
 
     if (translation === "bsb") {
       const cacheKey = `bsb::${passage.toLowerCase()}`;
       const cached = chapterCache.get(cacheKey);
-      if (cached) return NextResponse.json(cached);
+      if (cached) return json(cached);
 
       const data = await fetchBsbPassage(passage);
       if (chapterCache.size > 150) {
@@ -334,7 +361,7 @@ export async function GET(request: Request) {
         if (firstKey) chapterCache.delete(firstKey);
       }
       chapterCache.set(cacheKey, data);
-      return NextResponse.json(data);
+      return json(data);
     }
 
     if (translation === "esv") {
@@ -351,7 +378,7 @@ export async function GET(request: Request) {
 
       const cacheKey = `esv::${passage.toLowerCase()}`;
       const cached = chapterCache.get(cacheKey);
-      if (cached) return NextResponse.json(cached);
+      if (cached) return json(cached);
 
       const data = await fetchEsvPassage(passage, esvKey);
       if (chapterCache.size > 150) {
@@ -359,13 +386,13 @@ export async function GET(request: Request) {
         if (firstKey) chapterCache.delete(firstKey);
       }
       chapterCache.set(cacheKey, data);
-      return NextResponse.json(data);
+      return json(data);
     }
 
     const cacheKey = `${translation}::${passage.toLowerCase()}`;
     const cached = chapterCache.get(cacheKey);
     if (cached) {
-      return NextResponse.json(cached);
+      return json(cached);
     }
 
     const parsed = parseScriptureReference(passage);
@@ -416,7 +443,7 @@ export async function GET(request: Request) {
     }
     chapterCache.set(cacheKey, data);
 
-    return NextResponse.json(data);
+    return json(data);
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Failed to fetch Bible passage";

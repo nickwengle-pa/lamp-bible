@@ -827,7 +827,38 @@ const CHRISTMAS_DAY_TEMPLATE: AdventDayTemplate = {
   },
 };
 
-function toLocalIsoDate(d: Date): string {
+/** Every day id the Advent path can use in any year (for server-side validation). */
+export const ADVENT_ALL_DAY_IDS: readonly string[] = [
+  ...WEEK_1_DAYS,
+  ...WEEK_2_DAYS,
+  ...WEEK_3_DAYS,
+  ...WEEK_4_WEEKDAYS,
+  CHRISTMAS_EVE_TEMPLATE,
+  CHRISTMAS_DAY_TEMPLATE,
+].map((d) => d.id);
+
+export const ADVENT_CANDLE_IDS: readonly AdventCandleId[] = [
+  "hope",
+  "peace",
+  "joy",
+  "love",
+  "christ",
+];
+
+/**
+ * True from Nov 15 through Jan 6 (Epiphany): the window when Advent is promoted
+ * on Home. Outside it, Advent still lives under Plans as a preview.
+ */
+export function isAdventSeason(now = new Date()): boolean {
+  const m = now.getMonth();
+  const d = now.getDate();
+  if (m === 10) return d >= 15;
+  if (m === 11) return true;
+  if (m === 0) return d <= 6;
+  return false;
+}
+
+export function toLocalIsoDate(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
@@ -878,12 +909,14 @@ export function buildAdventSchedule(
 
   // Weeks 1-3 are always 7 days each (21 days); Week 4 spans from 4th Sunday through Dec 24 (1..7 days), then Dec 25
   const week4TotalDays = Math.max(1, totalDays - 22);
+  // When Christmas falls on a Monday, the 4th Sunday IS Christmas Eve: keep the
+  // Luke 2 Christmas Eve reading and light the Love candle on it.
   const week4Slice: AdventDayTemplate[] =
     week4TotalDays === 1
       ? [
           {
-            ...WEEK_4_WEEKDAYS[0],
-            isChristmasEve: true,
+            ...CHRISTMAS_EVE_TEMPLATE,
+            isCandleLightingDay: true,
           },
         ]
       : [

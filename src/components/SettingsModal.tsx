@@ -50,7 +50,7 @@ interface SettingsModalProps {
 }
 
 const FALLBACK_GEMINI_MODELS = [
-  { id: "gemini-flash-lite-latest", label: "Gemini Flash-Lite Latest (Fast)" },
+  { id: "gemini-flash-lite-latest", label: "Gemini Flash-Lite, latest (Recommended)" },
   { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite" },
   { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash" },
 ];
@@ -73,6 +73,10 @@ export default function SettingsModal({
   serverConfig,
 }: SettingsModalProps) {
   const [draft, setDraft] = useState<AppSettings>(settings);
+  const [accountBusy, setAccountBusy] = useState<"signout-all" | "delete" | null>(null);
+  const [accountError, setAccountError] = useState<string | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState("");
   const [models, setModels] = useState(FALLBACK_GEMINI_MODELS);
   const [loadingModels, setLoadingModels] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -256,6 +260,39 @@ export default function SettingsModal({
       });
     } finally {
       setTesting(false);
+    }
+  };
+
+  const handleSignOutEverywhere = async () => {
+    setAccountBusy("signout-all");
+    setAccountError(null);
+    try {
+      const res = await fetch("/api/auth/logout?all=1", { method: "POST" });
+      if (!res.ok) throw new Error();
+      onSignOut?.();
+    } catch {
+      setAccountError("Couldn't sign out of other devices. Please try again.");
+    } finally {
+      setAccountBusy(null);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    setAccountBusy("delete");
+    setAccountError(null);
+    try {
+      const res = await fetch("/api/auth/account", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirmEmail: deleteConfirm.trim() }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error || "Couldn't delete your account.");
+      onSignOut?.();
+    } catch (err) {
+      setAccountError(err instanceof Error ? err.message : "Couldn't delete your account.");
+    } finally {
+      setAccountBusy(null);
     }
   };
 
@@ -723,6 +760,109 @@ export default function SettingsModal({
               Export JSON
             </button>
           </div>
+
+          {/* Account & privacy */}
+          {user && (
+            <div className="pt-4 border-t border-[#E6DCCB] dark:border-[#2F2A24] space-y-3">
+              <div>
+                <p className="text-sm font-medium">Account &amp; Privacy</p>
+                <p className="text-xs text-[#6B635B] dark:text-[#A39A90]">
+                  Your data belongs to you.{" "}
+                  <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">
+                    Read the privacy policy
+                  </a>
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href="/api/auth/account"
+                  download
+                  className="px-3.5 py-2 rounded-xl border border-[#DFD5C5] dark:border-[#36302A] text-xs font-medium hover:bg-[#F2ECE1] dark:hover:bg-[#2A2520] transition inline-flex items-center gap-1.5"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Download all my data
+                </a>
+                <button
+                  type="button"
+                  onClick={handleSignOutEverywhere}
+                  disabled={accountBusy !== null}
+                  className="px-3.5 py-2 rounded-xl border border-[#DFD5C5] dark:border-[#36302A] text-xs font-medium hover:bg-[#F2ECE1] dark:hover:bg-[#2A2520] transition inline-flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  {accountBusy === "signout-all" ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <LogOut className="w-3.5 h-3.5" />
+                  )}
+                  Sign out of all devices
+                </button>
+                {!isAdmin && !deleteOpen && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeleteOpen(true);
+                      setAccountError(null);
+                    }}
+                    className="px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-900 text-xs font-medium text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition inline-flex items-center gap-1.5"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Delete my account
+                  </button>
+                )}
+              </div>
+              {!isAdmin && deleteOpen && (
+                <div className="rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50/60 dark:bg-rose-950/20 p-3 space-y-2">
+                  <p className="text-xs text-rose-800 dark:text-rose-200">
+                    This permanently deletes your account, notes, highlights and
+                    reading-plan progress. It can&apos;t be undone. Download your data
+                    first if you want a copy. Type <strong>{user.email}</strong> to
+                    confirm.
+                  </p>
+                  <input
+                    type="email"
+                    value={deleteConfirm}
+                    onChange={(e) => setDeleteConfirm(e.target.value)}
+                    placeholder={user.email}
+                    autoComplete="off"
+                    aria-label="Type your email to confirm account deletion"
+                    className="w-full rounded-xl border border-rose-200 dark:border-rose-900 bg-white dark:bg-[#141210] px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-rose-400/40"
+                  />
+                  <div className="flex gap-2 justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeleteOpen(false);
+                        setDeleteConfirm("");
+                      }}
+                      className="px-3 py-1.5 rounded-xl text-xs font-medium hover:bg-[#F2ECE1] dark:hover:bg-[#2A2520]"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDeleteAccount}
+                      disabled={
+                        accountBusy !== null ||
+                        deleteConfirm.trim().toLowerCase() !== user.email.toLowerCase()
+                      }
+                      className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-45"
+                    >
+                      {accountBusy === "delete" && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      Delete forever
+                    </button>
+                  </div>
+                </div>
+              )}
+              {isAdmin && (
+                <p className="text-[11px] text-[#8C8278]">
+                  The Owner account can&apos;t be deleted from here, because it holds the
+                  app&apos;s members and settings.
+                </p>
+              )}
+              {accountError && (
+                <p className="text-xs text-rose-700 dark:text-rose-400">{accountError}</p>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="px-6 py-4 bg-[#FAF7F2] dark:bg-[#171411] border-t border-[#E6DCCB] dark:border-[#2F2A24] flex justify-end gap-2.5">

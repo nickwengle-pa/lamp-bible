@@ -50,6 +50,25 @@ function highlightsMigratedKey(userId?: string): string {
   return userId ? `lamp_u_${userId}_hl_v2` : "lamp_legacy_hl_v2";
 }
 
+// Per-user index of record keys, so loading notes and highlights is a few
+// kv.get() calls instead of a kv.list() (free KV allows only 1,000 lists a
+// day). Names deliberately do NOT start with the record prefixes above.
+function noteIndexKey(userId?: string): string {
+  return userId ? `lamp_u_${userId}_noteidx_v1` : "lamp_legacy_noteidx_v1";
+}
+
+function highlightIndexKey(userId?: string): string {
+  return userId ? `lamp_u_${userId}_hlidx_v1` : "lamp_legacy_hlidx_v1";
+}
+
+/** Rebuild an index from a list at most once a day, which also heals any id a race dropped. */
+const INDEX_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+interface KeyIndex {
+  ids: string[];
+  builtAt: string;
+}
+
 const DEFAULT_LAMP_HIGHLIGHT_KEY = "Psalms:119:105";
 
 function defaultLampHighlightSeededKey(userId?: string): string {
@@ -82,6 +101,9 @@ function withSerializedWrite<T>(queueKey: string, fn: () => Promise<T>): Promise
     () => undefined
   );
   writeQueues.set(queueKey, tail);
+  tail.then(() => {
+    if (writeQueues.get(queueKey) === tail) writeQueues.delete(queueKey);
+  });
   return run;
 }
 
@@ -164,6 +186,62 @@ const memoryHighlightsByKey = new Map<string, Record<string, VerseHighlight>>();
 function getKv(): VesselKV | null {
   const cfEnv = env as unknown as { VESSEL_NOTES?: VesselKV };
   return cfEnv?.VESSEL_NOTES ?? null;
+}
+
+async function rebuildIndex(
+  kv: VesselKV,
+  indexKey: string,
+  prefix: string
+): Promise<string[]> {
+  const keys = await listAllKeys(kv, prefix);
+  const ids = keys.map((k) => k.slice(prefix.length));
+  const index: KeyIndex = { ids, builtAt: new Date().toISOString() };
+  await kv.put(indexKey, JSON.stringify(index));
+  return ids;
+}
+
+async function readIndexIds(
+  kv: VesselKV,
+  indexKey: string,
+  prefix: string
+): Promise<string[]> {
+  const raw = await kv.get(indexKey);
+  if (raw) {
+    try {
+      const index = JSON.parse(raw) as KeyIndex;
+      const age = Date.now() - Date.parse(index.builtAt);
+      if (Array.isArray(index.ids) && Number.isFinite(age) && age < INDEX_MAX_AGE_MS) {
+        return index.ids;
+      }
+    } catch {
+      // rebuild below
+    }
+  }
+  return withSerializedWrite(`index:${indexKey}`, () => rebuildIndex(kv, indexKey, prefix));
+}
+
+/** Adds or removes one id. A missing index is left for the next read to build. */
+async function updateIndex(
+  kv: VesselKV,
+  indexKey: string,
+  id: string,
+  present: boolean
+): Promise<void> {
+  await withSerializedWrite(`index:${indexKey}`, async () => {
+    const raw = await kv.get(indexKey);
+    if (!raw) return;
+    let index: KeyIndex;
+    try {
+      index = JSON.parse(raw) as KeyIndex;
+      if (!Array.isArray(index.ids)) return;
+    } catch {
+      return;
+    }
+    const has = index.ids.includes(id);
+    if (present === has) return;
+    index.ids = present ? [...index.ids, id] : index.ids.filter((x) => x !== id);
+    await kv.put(indexKey, JSON.stringify(index));
+  });
 }
 
 async function listAllKeys(kv: VesselKV, prefix: string): Promise<string[]> {
@@ -273,9 +351,9 @@ async function readNotes(userId?: string): Promise<StudyNote[]> {
   if (kv) {
     if (kv.list) {
       await ensureNotesMigrated(kv, userId);
-      const keys = await listAllKeys(kv, noteRecordPrefix(userId));
-      if (keys.length === 0) return [];
-      const values = await Promise.all(keys.map((k) => kv.get(k)));
+      const ids = await readIndexIds(kv, noteIndexKey(userId), noteRecordPrefix(userId));
+      if (ids.length === 0) return [];
+      const values = await Promise.all(ids.map((id) => kv.get(noteRecordKey(id, userId))));
       const notes: StudyNote[] = [];
       for (const raw of values) {
         if (!raw) continue;
@@ -345,6 +423,7 @@ export async function createNote(
     await ensureNotesMigrated(kv, userId);
     // Independent key per note: concurrent creations never overwrite one another
     await kv.put(noteRecordKey(note.id, userId), JSON.stringify(note));
+    await updateIndex(kv, noteIndexKey(userId), note.id, true);
     return note;
   }
 
@@ -421,6 +500,7 @@ export async function deleteNote(
       } else {
         await kv.put(k, "");
       }
+      await updateIndex(kv, noteIndexKey(userId), id, false);
       return true;
     });
   }
@@ -486,6 +566,12 @@ export async function ensureDefaultLampHighlight(userId?: string): Promise<void>
       const existing = await kv.get(recordKey);
       if (!existing) {
         await kv.put(recordKey, JSON.stringify(buildDefaultLampHighlight()));
+        await updateIndex(
+          kv,
+          highlightIndexKey(userId),
+          encodeURIComponent(DEFAULT_LAMP_HIGHLIGHT_KEY),
+          true
+        );
       }
       await kv.put(markerKey, "1");
     });
@@ -530,10 +616,11 @@ export async function getAllHighlights(
     if (kv.list) {
       await ensureHighlightsMigrated(kv, userId);
       await ensureDefaultLampHighlight(userId);
-      const keys = await listAllKeys(kv, highlightRecordPrefix(userId));
+      const prefix = highlightRecordPrefix(userId);
+      const ids = await readIndexIds(kv, highlightIndexKey(userId), prefix);
       const out: Record<string, VerseHighlight> = {};
-      if (keys.length === 0) return out;
-      const values = await Promise.all(keys.map((k) => kv.get(k)));
+      if (ids.length === 0) return out;
+      const values = await Promise.all(ids.map((id) => kv.get(`${prefix}${id}`)));
       for (const raw of values) {
         if (!raw) continue;
         try {
@@ -560,15 +647,17 @@ export async function getAllHighlights(
   return { ...(memoryHighlightsByKey.get(legacyHighlightsKey(userId)) || {}) };
 }
 
+/** Saves one highlight and returns it (no re-list: the client merges it into its state). */
 export async function upsertHighlight(
   highlight: VerseHighlight,
   userId?: string
-): Promise<Record<string, VerseHighlight>> {
+): Promise<VerseHighlight> {
   const kv = getKv();
   if (kv && kv.list) {
     await ensureHighlightsMigrated(kv, userId);
     await kv.put(highlightRecordKey(highlight.key, userId), JSON.stringify(highlight));
-    return getAllHighlights(userId);
+    await updateIndex(kv, highlightIndexKey(userId), encodeURIComponent(highlight.key), true);
+    return highlight;
   }
 
   return withSerializedWrite(`hl:${userId || "legacy"}`, async () => {
@@ -580,14 +669,15 @@ export async function upsertHighlight(
     } else {
       memoryHighlightsByKey.set(key, all);
     }
-    return all;
+    return highlight;
   });
 }
 
+/** Deletes one highlight. Returns true when something was removed. */
 export async function deleteHighlight(
   highlightKey: string,
   userId?: string
-): Promise<Record<string, VerseHighlight>> {
+): Promise<boolean> {
   const kv = getKv();
   if (kv && kv.list) {
     await ensureHighlightsMigrated(kv, userId);
@@ -597,18 +687,20 @@ export async function deleteHighlight(
     } else {
       await kv.put(k, "");
     }
-    return getAllHighlights(userId);
+    await updateIndex(kv, highlightIndexKey(userId), encodeURIComponent(highlightKey), false);
+    return true;
   }
 
   return withSerializedWrite(`hl:${userId || "legacy"}`, async () => {
     const key = legacyHighlightsKey(userId);
     const all = await getAllHighlights(userId);
+    const existed = Boolean(all[highlightKey]);
     delete all[highlightKey];
     if (kv) {
       await kv.put(key, JSON.stringify(all));
     } else {
       memoryHighlightsByKey.set(key, all);
     }
-    return all;
+    return existed;
   });
 }

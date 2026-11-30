@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getSessionUser } from "@/lib/auth";
 
 export interface LexiconEntry {
   strongs: string;
@@ -51,6 +52,9 @@ function normalizeStrongsQuery(raw: string): string {
 }
 
 export async function GET(request: Request) {
+  if (!(await getSessionUser(request))) {
+    return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
+  }
   try {
     const { searchParams } = new URL(request.url);
     const rawQuery = searchParams.get("q")?.trim();

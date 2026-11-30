@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { callGemini, GeminiPart, resolveApiKey, resolveModel } from "@/lib/gemini";
 import { createNote } from "@/lib/storage";
 import { getSessionUser } from "@/lib/auth";
+import { enforceAiQuota } from "@/lib/ai-quota";
 import { buildEffectiveTheologySystemInstruction } from "@/lib/theology";
 import { StudyNote } from "@/lib/types";
 
@@ -36,22 +37,35 @@ interface CaptionTrack {
   kind?: string;
 }
 
+const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+const YOUTUBE_HOSTS = new Set([
+  "youtube.com",
+  "www.youtube.com",
+  "m.youtube.com",
+  "music.youtube.com",
+  "youtube-nocookie.com",
+  "www.youtube-nocookie.com",
+  "youtu.be",
+]);
+
+/** Only real YouTube links with a well-formed 11-character id get through. */
 function extractVideoId(input: string): string | null {
   try {
     const url = new URL(input.trim());
-    if (url.hostname.includes("youtu.be")) {
-      const id = url.pathname.replace(/^\//, "").split("/")[0];
-      return id || null;
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    const host = url.hostname.toLowerCase();
+    if (!YOUTUBE_HOSTS.has(host)) return null;
+    let id: string | null = null;
+    if (host === "youtu.be") {
+      id = url.pathname.replace(/^\//, "").split("/")[0] || null;
+    } else if (url.searchParams.has("v")) {
+      id = url.searchParams.get("v");
+    } else {
+      const parts = url.pathname.split("/").filter(Boolean);
+      const idx = parts.findIndex((p) => p === "embed" || p === "live" || p === "shorts");
+      if (idx !== -1 && parts[idx + 1]) id = parts[idx + 1];
     }
-    if (url.searchParams.has("v")) {
-      return url.searchParams.get("v");
-    }
-    const parts = url.pathname.split("/").filter(Boolean);
-    const idx = parts.findIndex((p) => p === "embed" || p === "live" || p === "shorts");
-    if (idx !== -1 && parts[idx + 1]) {
-      return parts[idx + 1];
-    }
-    return null;
+    return id && VIDEO_ID_RE.test(id) ? id : null;
   } catch {
     return null;
   }
@@ -425,6 +439,9 @@ export async function POST(request: Request) {
         { status: 401 }
       );
     }
+
+    const overLimit = await enforceAiQuota(request, user);
+    if (overLimit) return overLimit;
 
     const apiKey = resolveApiKey(request);
     const model = resolveModel(request);

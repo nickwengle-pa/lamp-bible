@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import { shortCreditFor } from "@/lib/bible-copyright";
 import { X, Copy, Check, Download, Share2 } from "lucide-react";
 
 interface ShareVerseModalProps {
@@ -54,7 +55,10 @@ export default function ShareVerseModal({
   const [copied, setCopied] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  const formattedQuote = `“${verseText.trim()}”\n— ${reference} (${translation.toUpperCase()})`;
+  const credit = shortCreditFor(translation);
+  const formattedQuote = `“${verseText.trim()}”\n— ${reference} (${translation.toUpperCase()})${
+    credit ? `\n${credit}` : ""
+  }`;
 
   useEffect(() => {
     if (!open || !canvasRef.current) return;
@@ -116,6 +120,14 @@ export default function ShareVerseModal({
     ctx.font = "600 34px Georgia, Cambria, serif";
     ctx.fillStyle = palette.accent;
     ctx.fillText(`${reference}  ·  ${translation.toUpperCase()}`, W / 2, refY);
+
+    // Copyright credit required by the translation's license
+    const cardCredit = shortCreditFor(translation);
+    if (cardCredit) {
+      ctx.font = "400 20px system-ui, -apple-system, sans-serif";
+      ctx.fillStyle = palette.sub;
+      ctx.fillText(cardCredit, W / 2, H - 150);
+    }
 
     // Lamp footer watermark
     ctx.font = "500 22px system-ui, -apple-system, sans-serif";

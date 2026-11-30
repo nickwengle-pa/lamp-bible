@@ -22,19 +22,24 @@ import {
   ArrowRight,
   PenLine,
 } from "lucide-react";
-import {
-  AdventCandleId,
-  AdventProgress,
-  AppSettings,
-  StudyNote,
-} from "@/lib/types";
+import { AdventCandleId, AppSettings, StudyNote } from "@/lib/types";
 import {
   ADVENT_CANDLES,
   AdventCandleMeta,
   ScheduledAdventDay,
   buildAdventSchedule,
   resolveActiveAdventYear,
+  toLocalIsoDate,
 } from "@/lib/advent-data";
+import { ADVENT_PLAN } from "@/lib/plans/registry";
+import { PlanProgressOp } from "@/lib/plans/types";
+import { usePlanProgress } from "@/lib/plans/usePlanProgress";
+import { useLocalClock } from "@/lib/useLocalClock";
+import { useReducedMotion } from "@/lib/useReducedMotion";
+import {
+  PlanJournalCard,
+  useJournalDraft,
+} from "@/components/plans/PlanJournalCard";
 import { pronounceWord } from "@/lib/pronounce";
 
 interface AdventViewProps {
@@ -46,6 +51,13 @@ interface AdventViewProps {
     fromAdvent?: { dayId: string; title: string }
   ) => void;
   onSaveStudyNote: (note: Partial<StudyNote>) => Promise<StudyNote | null>;
+  /** Updates an existing Study Library note; resolves null if it no longer exists. */
+  onUpdateStudyNote: (
+    id: string,
+    updates: Partial<StudyNote>
+  ) => Promise<StudyNote | null>;
+  /** Returns to the Reading Plans hub. */
+  onBackToPlans?: () => void;
 }
 
 /**
@@ -155,11 +167,14 @@ function LiveCandleFlame({
   topY,
   isChrist,
   seed,
+  animated = true,
 }: {
   cx: number;
   topY: number;
   isChrist: boolean;
   seed: number;
+  /** False when the reader prefers reduced motion: the flame is drawn still. */
+  animated?: boolean;
 }) {
   const outerH = isChrist ? 35 : 29;
   const innerH = isChrist ? 25 : 21;
@@ -186,54 +201,66 @@ function LiveCandleFlame({
         r={isChrist ? 46 : 38}
         fill="url(#candle-halo)"
       >
-        <animate
-          attributeName="r"
-          values={isChrist ? "42;51;44;53;42" : "34;42;36;44;34"}
-          dur={haloDur}
-          repeatCount="indefinite"
-        />
-        <animate
-          attributeName="opacity"
-          values="0.62;0.96;0.70;1;0.62"
-          dur={outerDur}
-          repeatCount="indefinite"
-        />
+        {animated && (
+          <animate
+            attributeName="r"
+            values={isChrist ? "42;51;44;53;42" : "34;42;36;44;34"}
+            dur={haloDur}
+            repeatCount="indefinite"
+          />
+        )}
+        {animated && (
+          <animate
+            attributeName="opacity"
+            values="0.62;0.96;0.70;1;0.62"
+            dur={outerDur}
+            repeatCount="indefinite"
+          />
+        )}
       </circle>
 
       {/* Outer Dancing Amber-Gold Flame */}
       <path d={outerValues.split(" ; ")[0]} fill="url(#outer-flame-grad)">
-        <animate
-          attributeName="d"
-          values={outerValues}
-          dur={outerDur}
-          repeatCount="indefinite"
-        />
+        {animated && (
+          <animate
+            attributeName="d"
+            values={outerValues}
+            dur={outerDur}
+            repeatCount="indefinite"
+          />
+        )}
       </path>
 
       {/* Inner Bright Golden Flame Tongue */}
       <path d={innerValues.split(" ; ")[0]} fill="#FDE68A" opacity="0.95">
-        <animate
-          attributeName="d"
-          values={innerValues}
-          dur={innerDur}
-          repeatCount="indefinite"
-        />
+        {animated && (
+          <animate
+            attributeName="d"
+            values={innerValues}
+            dur={innerDur}
+            repeatCount="indefinite"
+          />
+        )}
       </path>
 
       {/* Shimmering White-Hot Core */}
       <ellipse cx={cx} cy={topY - 10.5} rx="2.7" ry="5" fill="#FFFDF5">
-        <animate
-          attributeName="ry"
-          values="4.2;5.8;3.9;5.5;4.2"
-          dur={coreDur}
-          repeatCount="indefinite"
-        />
-        <animate
-          attributeName="rx"
-          values="2.4;3.0;2.2;2.9;2.4"
-          dur={coreDur}
-          repeatCount="indefinite"
-        />
+        {animated && (
+          <animate
+            attributeName="ry"
+            values="4.2;5.8;3.9;5.5;4.2"
+            dur={coreDur}
+            repeatCount="indefinite"
+          />
+        )}
+        {animated && (
+          <animate
+            attributeName="rx"
+            values="2.4;3.0;2.2;2.9;2.4"
+            dur={coreDur}
+            repeatCount="indefinite"
+          />
+        )}
       </ellipse>
 
       {/* Glowing Wick Ember */}
@@ -483,20 +510,19 @@ export default function AdventView({
   onConsumedInitialDay,
   onOpenScripture,
   onSaveStudyNote,
+  onUpdateStudyNote,
+  onBackToPlans,
 }: AdventViewProps) {
-  // Deterministic UTC noon initial date for SSR, upgraded to local browser clock on mount
-  const [clientNow, setClientNow] = useState<Date>(() => {
+  // Local clock (null until mounted). Refreshes after midnight and on return to the app.
+  const localNow = useLocalClock();
+  const mounted = localNow !== null;
+  const reducedMotion = useReducedMotion();
+  // Deterministic stand-in until the browser clock is known, so SSR markup is stable.
+  const [fallbackNow] = useState<Date>(() => {
     const d = new Date();
-    return new Date(
-      Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12, 0, 0)
-    );
+    return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12, 0, 0);
   });
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setClientNow(new Date());
-    setMounted(true);
-  }, []);
+  const clientNow = localNow ?? fallbackNow;
 
   const activeYear = useMemo(
     () => resolveActiveAdventYear(clientNow),
@@ -514,14 +540,18 @@ export default function AdventView({
     return map;
   }, []);
 
-  const [progress, setProgress] = useState<AdventProgress>({
-    year: activeYear,
-    litCandles: [],
-    completedDays: [],
-    reflections: {},
-    updatedAt: "",
-  });
-  const [loadingProgress, setLoadingProgress] = useState(true);
+  // Synced per-user progress (shared reading-plan engine)
+  const {
+    progress,
+    status: progressStatus,
+    loadError,
+    saveError,
+    apply,
+    retrySave,
+    reload,
+  } = usePlanProgress(ADVENT_PLAN.id, String(activeYear));
+  const loadingProgress = progressStatus === "loading";
+  const progressReady = progressStatus === "ready";
 
   const [selectedDayId, setSelectedDayId] = useState<string>("w1-d1");
   const [focusedCandleId, setFocusedCandleId] =
@@ -529,41 +559,17 @@ export default function AdventView({
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [speakingWord, setSpeakingWord] = useState(false);
 
-  // Reflection note draft for the currently selected day
-  const [reflectionDraft, setReflectionDraft] = useState("");
+  // Journal + Study Library save state for the selected day
   const [savingReflection, setSavingReflection] = useState(false);
-  const [reflectionSavedAt, setReflectionSavedAt] = useState(false);
+  const [reflectionJustSaved, setReflectionJustSaved] = useState(false);
+  const [reflectionError, setReflectionError] = useState<string | null>(null);
   const [savingLibraryNote, setSavingLibraryNote] = useState(false);
-  const [savedToLibrary, setSavedToLibrary] = useState(false);
+  const [libraryJustSaved, setLibraryJustSaved] = useState(false);
+  const [libraryError, setLibraryError] = useState<string | null>(null);
 
   const stepRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const weekSectionRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const didAutoSelectRef = useRef(false);
-
-  // Load synced per-user Advent progress from Cloudflare KV
-  useEffect(() => {
-    let cancelled = false;
-    setLoadingProgress(true);
-    fetch(`/api/advent?year=${activeYear}`)
-      .then(async (res) => {
-        if (!res.ok) return null;
-        const data = (await res.json()) as { progress?: AdventProgress };
-        return data.progress || null;
-      })
-      .then((loaded) => {
-        if (cancelled || !loaded) return;
-        setProgress(loaded);
-      })
-      .catch(() => {
-        // Keep optimistic local state if offline
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingProgress(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [activeYear]);
 
   // Honor explicit return day (e.g., returning from Bible Reader)
   useEffect(() => {
@@ -609,45 +615,22 @@ export default function AdventView({
     [schedule, selectedDay]
   );
 
-  // Sync reflection draft when switching days or receiving KV progress
-  useEffect(() => {
-    if (!selectedDay) return;
-    setReflectionDraft(progress.reflections[selectedDay.id] || "");
-    setReflectionSavedAt(false);
-    setSavedToLibrary(false);
-  }, [selectedDay?.id, progress.reflections]);
+  const savedReflection = selectedDay
+    ? progress.reflections[selectedDay.id] || ""
+    : "";
+  const journal = useJournalDraft(selectedDay?.id, savedReflection);
 
-  const persistProgress = useCallback(
-    async (payload: {
-      litCandles?: AdventCandleId[];
-      completedDays?: string[];
-      reflectionUpdate?: { dayId: string; text: string };
-    }) => {
-      try {
-        const res = await fetch("/api/advent", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            year: activeYear,
-            ...payload,
-          }),
-        });
-        if (res.ok) {
-          const data = (await res.json()) as { progress?: AdventProgress };
-          if (data.progress) {
-            setProgress(data.progress);
-          }
-        }
-      } catch {
-        // Optimistic UI already updated
-      }
-    },
-    [activeYear]
-  );
+  // Clear per-day save feedback when switching days
+  useEffect(() => {
+    setReflectionJustSaved(false);
+    setReflectionError(null);
+    setLibraryJustSaved(false);
+    setLibraryError(null);
+  }, [selectedDay?.id]);
 
   const litSet = useMemo(
-    () => new Set<AdventCandleId>(progress.litCandles),
-    [progress.litCandles]
+    () => new Set<AdventCandleId>(progress.markers as AdventCandleId[]),
+    [progress.markers]
   );
 
   const completedSet = useMemo(
@@ -655,18 +638,27 @@ export default function AdventView({
     [progress.completedDays]
   );
 
+  // The Sunday (or Christmas Day) each candle is traditionally lit, for the gentle nudge
+  const candleLightingDay = useMemo(() => {
+    const map = new Map<AdventCandleId, ScheduledAdventDay>();
+    for (const d of schedule) {
+      if (d.isCandleLightingDay && !map.has(d.candleId)) map.set(d.candleId, d);
+    }
+    return map;
+  }, [schedule]);
+  const todayIso = toLocalIsoDate(clientNow);
+  const candleIsEarly = (candleId: AdventCandleId) => {
+    const day = candleLightingDay.get(candleId);
+    return Boolean(mounted && day && day.dateIso > todayIso);
+  };
+
   const handleToggleCandle = (candleId: AdventCandleId, forceLit?: boolean) => {
     setFocusedCandleId(candleId);
+    if (!progressReady) return;
     const currentlyLit = litSet.has(candleId);
     const shouldLight = forceLit !== undefined ? forceLit : !currentlyLit;
     if (shouldLight === currentlyLit) return;
-
-    const nextCandles = shouldLight
-      ? Array.from(new Set([...progress.litCandles, candleId]))
-      : progress.litCandles.filter((c) => c !== candleId);
-
-    setProgress((prev) => ({ ...prev, litCandles: nextCandles }));
-    persistProgress({ litCandles: nextCandles });
+    void apply([{ op: "setMarker", markerId: candleId, on: shouldLight }]);
   };
 
   const handleWreathCandleClick = (candleId: AdventCandleId) => {
@@ -681,110 +673,118 @@ export default function AdventView({
   };
 
   const handleToggleDayComplete = (day: ScheduledAdventDay) => {
+    if (!progressReady) return;
     const isDone = completedSet.has(day.id);
-    const nextCompleted = isDone
-      ? progress.completedDays.filter((id) => id !== day.id)
-      : Array.from(new Set([...progress.completedDays, day.id]));
-
-    let nextCandles = progress.litCandles;
+    const ops: PlanProgressOp[] = [
+      { op: "setDayComplete", dayId: day.id, completed: !isDone },
+    ];
     if (!isDone && day.isCandleLightingDay && !litSet.has(day.candleId)) {
-      nextCandles = Array.from(new Set([...progress.litCandles, day.candleId]));
+      ops.push({ op: "setMarker", markerId: day.candleId, on: true });
       setFocusedCandleId(day.candleId);
     }
+    void apply(ops);
+  };
 
-    setProgress((prev) => ({
-      ...prev,
-      completedDays: nextCompleted,
-      litCandles: nextCandles,
-    }));
-
-    persistProgress({
-      completedDays: nextCompleted,
-      litCandles: nextCandles,
-    });
+  const saveJournalText = async (dayId: string, text: string): Promise<boolean> => {
+    const saved = await apply([{ op: "setReflection", dayId, text }]);
+    if (saved) journal.markSaved(text);
+    return saved;
   };
 
   const handleSaveReflection = async () => {
-    if (!selectedDay) return;
+    if (!selectedDay || !progressReady) return;
     setSavingReflection(true);
-    const trimmed = reflectionDraft.trim();
-    setProgress((prev) => {
-      const nextReflections = { ...prev.reflections };
-      if (trimmed) nextReflections[selectedDay.id] = trimmed;
-      else delete nextReflections[selectedDay.id];
-      return { ...prev, reflections: nextReflections };
-    });
+    setReflectionError(null);
+    setReflectionJustSaved(false);
     try {
-      await persistProgress({
-        reflectionUpdate: { dayId: selectedDay.id, text: trimmed },
-      });
-      setReflectionSavedAt(true);
+      const text = journal.draft.trim();
+      const saved = await saveJournalText(selectedDay.id, text);
+      if (saved) setReflectionJustSaved(true);
+      else setReflectionError("Check your connection and try again.");
     } finally {
       setSavingReflection(false);
     }
   };
 
+  const buildLibraryNote = (
+    day: ScheduledAdventDay,
+    personal: string
+  ): Partial<StudyNote> => {
+    const candle = candleById.get(day.candleId);
+    return {
+      title: `Advent · ${day.title}`,
+      sourceType: "verse",
+      series: `Advent ${activeYear}`,
+      tags: [
+        "Advent",
+        candle ? `Candle of ${candle.theme}` : "Advent Path",
+        day.wordGem.strongs,
+      ],
+      summary: day.reflection,
+      keyThemes: [
+        candle ? `${candle.theme} (${candle.traditionalName})` : "Advent",
+        `${day.wordGem.word} (${day.wordGem.transliteration}) — ${day.wordGem.gloss}`,
+      ],
+      outline: [
+        {
+          heading: `${day.wordGem.language} Word Gem · ${day.wordGem.strongs}`,
+          points: [
+            `${day.wordGem.word} (${day.wordGem.transliteration}): ${day.wordGem.gloss}`,
+            day.wordGem.insight,
+          ],
+        },
+        {
+          heading: "Candlelight Prayer",
+          points: [day.prayer],
+        },
+      ],
+      scriptureReferences: [
+        {
+          reference: day.scriptureRef,
+          context: `"${day.keyVerseText}"`,
+        },
+      ],
+      actionableTakeaways: [
+        {
+          id: `advent-walk-${day.id}`,
+          text: day.walkStep,
+          completed: completedSet.has(day.id),
+        },
+      ],
+      reflectionQuestions: [
+        "Where is Jesus inviting me to walk in His light today?",
+      ],
+      personalNotes:
+        personal || `"${day.keyVerseText}" (${day.scriptureRef})`,
+    };
+  };
+
   const handleSaveDayToLibrary = async () => {
-    if (!selectedDay) return;
-    const candle = candleById.get(selectedDay.candleId);
+    if (!selectedDay || !progressReady) return;
+    const day = selectedDay;
     setSavingLibraryNote(true);
+    setLibraryError(null);
+    setLibraryJustSaved(false);
     try {
-      const personal = reflectionDraft.trim();
-      if (personal !== (progress.reflections[selectedDay.id] || "")) {
-        await persistProgress({
-          reflectionUpdate: { dayId: selectedDay.id, text: personal },
-        });
+      const personal = journal.draft.trim();
+      if (personal !== (progress.reflections[day.id] || "")) {
+        await saveJournalText(day.id, personal);
       }
-      const saved = await onSaveStudyNote({
-        title: `Advent · ${selectedDay.title}`,
-        sourceType: "verse",
-        series: `Advent ${activeYear}`,
-        tags: [
-          "Advent",
-          candle ? `Candle of ${candle.theme}` : "Advent Path",
-          selectedDay.wordGem.strongs,
-        ],
-        summary: selectedDay.reflection,
-        keyThemes: [
-          candle ? `${candle.theme} (${candle.traditionalName})` : "Advent",
-          `${selectedDay.wordGem.word} (${selectedDay.wordGem.transliteration}) — ${selectedDay.wordGem.gloss}`,
-        ],
-        outline: [
-          {
-            heading: `${selectedDay.wordGem.language} Word Gem · ${selectedDay.wordGem.strongs}`,
-            points: [
-              `${selectedDay.wordGem.word} (${selectedDay.wordGem.transliteration}): ${selectedDay.wordGem.gloss}`,
-              selectedDay.wordGem.insight,
-            ],
-          },
-          {
-            heading: "Candlelight Prayer",
-            points: [selectedDay.prayer],
-          },
-        ],
-        scriptureReferences: [
-          {
-            reference: selectedDay.scriptureRef,
-            context: `"${selectedDay.keyVerseText}"`,
-          },
-        ],
-        actionableTakeaways: [
-          {
-            id: `advent-walk-${selectedDay.id}-${Date.now()}`,
-            text: selectedDay.walkStep,
-            completed: completedSet.has(selectedDay.id),
-          },
-        ],
-        reflectionQuestions: [
-          "Where is Jesus inviting me to walk in His light today?",
-        ],
-        personalNotes:
-          personal ||
-          `"${selectedDay.keyVerseText}" (${selectedDay.scriptureRef})`,
-      });
-      if (saved) {
-        setSavedToLibrary(true);
+      const payload = buildLibraryNote(day, personal);
+      const existingNoteId = progress.libraryNotes[day.id];
+      // Update the note saved from this day before, instead of making a duplicate.
+      let saved = existingNoteId
+        ? await onUpdateStudyNote(existingNoteId, payload)
+        : null;
+      if (!saved) saved = await onSaveStudyNote(payload);
+      if (!saved) {
+        setLibraryError("Could not save to your Study Library. Try again.");
+        return;
       }
+      if (saved.id !== existingNoteId) {
+        void apply([{ op: "setLibraryNote", dayId: day.id, noteId: saved.id }]);
+      }
+      setLibraryJustSaved(true);
     } finally {
       setSavingLibraryNote(false);
     }
@@ -819,7 +819,10 @@ export default function AdventView({
   const scrollToStep = (dayId: string) => {
     const el = stepRefs.current[dayId];
     if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.scrollIntoView({
+        behavior: reducedMotion ? "auto" : "smooth",
+        block: "center",
+      });
     }
   };
 
@@ -859,7 +862,9 @@ export default function AdventView({
   const focusedCandle =
     candleById.get(focusedCandleId) || ADVENT_CANDLES[0];
   const focusedCandleIsLit = litSet.has(focusedCandle.id);
-  const litCount = progress.litCandles.length;
+  const focusedCandleLightingDay = candleLightingDay.get(focusedCandle.id);
+  const focusedCandleIsEarly = candleIsEarly(focusedCandle.id);
+  const litCount = litSet.size;
 
   const renderDevotionalBody = (inMobileSheet = false) => {
     if (!selectedDay) return null;
@@ -949,7 +954,8 @@ export default function AdventView({
               <button
                 type="button"
                 onClick={() => handleToggleCandle(dayCandle.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 inline-flex items-center gap-1.5 transition ${
+                disabled={!progressReady}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 inline-flex items-center gap-1.5 transition disabled:opacity-60 ${
                   isDayCandleLit
                     ? "bg-[#DFB164] text-[#141210] shadow-sm"
                     : "bg-[#F59E0B] hover:bg-[#D97706] text-[#141210] shadow-md"
@@ -1068,79 +1074,39 @@ export default function AdventView({
         </div>
 
         {/* Personal Journal Reflection */}
-        <div className="rounded-2xl p-3.5 bg-[#FAF7F2] dark:bg-[#161310] border border-[#E6DCCB] dark:border-[#2C2620] space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <label
-              htmlFor={
-                inMobileSheet
-                  ? "advent-reflection-mobile"
-                  : "advent-reflection-desktop"
-              }
-              className="text-[11px] font-bold uppercase tracking-wider text-[#6B635B] dark:text-[#B5ABA0] inline-flex items-center gap-1.5"
-            >
-              <PenLine className="w-3.5 h-3.5 text-[#9A6B24] dark:text-[#DFB164]" />
-              <span>Your Journal</span>
-            </label>
-            {reflectionSavedAt && (
-              <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
-                <Check className="w-3 h-3" /> Saved
-              </span>
-            )}
-          </div>
-          <textarea
-            id={
-              inMobileSheet
-                ? "advent-reflection-mobile"
-                : "advent-reflection-desktop"
-            }
-            rows={2}
-            value={reflectionDraft}
-            onChange={(e) => {
-              setReflectionDraft(e.target.value);
-              setReflectionSavedAt(false);
-            }}
-            placeholder="Write a short prayer, reflection, or gratitude..."
-            className="w-full rounded-xl border border-[#DFD5C5] dark:border-[#322C26] bg-[#FDFCFA] dark:bg-[#1D1A17] px-3 py-2 text-base sm:text-xs text-[#1C1917] dark:text-[#F5F0E8] focus:outline-none focus:ring-2 focus:ring-[#B88435]/40"
-          />
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={handleSaveReflection}
-              disabled={savingReflection}
-              className="px-3 py-1.5 rounded-xl bg-[#EFE7D8] hover:bg-[#E5D9C3] dark:bg-[#2A241E] dark:hover:bg-[#352E26] text-[#5F4114] dark:text-[#E6C78B] text-xs font-semibold transition"
-            >
-              {savingReflection ? "Saving..." : "Save Note"}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleSaveDayToLibrary}
-              disabled={savingLibraryNote || savedToLibrary}
-              className="px-3 py-1.5 rounded-xl border border-[#DFC9A3] dark:border-[#463722] text-[#7B531A] dark:text-[#DFB164] hover:bg-[#FAF4E8] dark:hover:bg-[#241D14] text-xs font-semibold inline-flex items-center gap-1.5 transition"
-            >
-              {savedToLibrary ? (
-                <>
-                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span>Saved to Study Library</span>
-                </>
-              ) : (
-                <>
-                  <Bookmark className="w-3.5 h-3.5" />
-                  <span>
-                    {savingLibraryNote ? "Saving..." : "Save to Study Library"}
-                  </span>
-                </>
-              )}
-            </button>
-          </div>
-        </div>
+        <PlanJournalCard
+          textareaId={
+            inMobileSheet
+              ? "advent-reflection-mobile"
+              : "advent-reflection-desktop"
+          }
+          draft={journal.draft}
+          dirty={journal.dirty}
+          onDraftChange={(text) => {
+            journal.setDraft(text);
+            setReflectionJustSaved(false);
+          }}
+          onSave={handleSaveReflection}
+          saving={savingReflection}
+          justSaved={reflectionJustSaved}
+          error={reflectionError}
+          disabled={!progressReady}
+          library={{
+            onSave: handleSaveDayToLibrary,
+            saving: savingLibraryNote,
+            exists: Boolean(progress.libraryNotes[selectedDay.id]),
+            justSaved: libraryJustSaved,
+            error: libraryError,
+          }}
+        />
 
         {/* Mark Day Complete CTA */}
         <div className="pt-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
           <button
             type="button"
             onClick={() => handleToggleDayComplete(selectedDay)}
-            className={`flex-1 py-3 px-4 rounded-full text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm active:scale-[0.99] transition ${
+            disabled={!progressReady}
+            className={`flex-1 py-3 px-4 rounded-full text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm active:scale-[0.99] transition disabled:opacity-60 ${
               isCompleted
                 ? "bg-[#5D5037] hover:bg-[#4E432D] text-[#FAF7F2] border border-[#DFB164]/60"
                 : "bg-[#EFD091] hover:bg-[#E6C176] text-[#1C1610]"
@@ -1179,6 +1145,46 @@ export default function AdventView({
 
   return (
     <div className="max-w-6xl mx-auto pb-16 space-y-5 sm:space-y-6">
+      {onBackToPlans && (
+        <button
+          type="button"
+          onClick={onBackToPlans}
+          className="inline-flex items-center gap-1 text-xs font-semibold text-[#7B531A] dark:text-[#DFB164] hover:underline"
+        >
+          <ChevronLeft className="w-4 h-4" />
+          <span>All reading plans</span>
+        </button>
+      )}
+
+      {/* Progress sync status: loading, a failed load, or a save that has not gone through */}
+      {(loadingProgress || progressStatus === "error" || saveError) && (
+        <div
+          role={progressStatus === "error" || saveError ? "alert" : "status"}
+          className={`rounded-2xl px-4 py-2.5 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2 border ${
+            progressStatus === "error" || saveError
+              ? "bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-900 text-red-800 dark:text-red-200"
+              : "bg-[#FAF4E8] dark:bg-[#241D14] border-[#E6DCCB] dark:border-[#3D3122] text-[#6B635B] dark:text-[#C8BEB2]"
+          }`}
+        >
+          <span>
+            {progressStatus === "error"
+              ? `Your Advent progress didn't load, so changes are paused to keep what you saved safe. ${loadError ?? ""}`
+              : saveError
+                ? `Your last change hasn't saved yet. ${saveError}`
+                : "Loading your candles and readings…"}
+          </span>
+          {(progressStatus === "error" || saveError) && (
+            <button
+              type="button"
+              onClick={() => (progressStatus === "error" ? void reload() : retrySave())}
+              className="px-3 py-1 rounded-full bg-white/80 dark:bg-black/30 border border-current text-xs font-semibold"
+            >
+              Try again
+            </button>
+          )}
+        </div>
+      )}
+
       {/* 1. Realistic Evergreen Advent Wreath + Interactive Flickering Lamp Candles */}
       <section className="relative overflow-hidden rounded-3xl bg-[#1C150D] border border-[#DFB164]/35 text-[#FAF7F2] shadow-xl p-4 sm:p-6">
         {/* Dynamic ambient candlelight glow */}
@@ -1211,8 +1217,8 @@ export default function AdventView({
               <svg
                 viewBox="0 0 460 296"
                 className="w-full h-auto select-none overflow-visible"
-                role="img"
-                aria-label="Interactive evergreen Advent wreath with five candles"
+                role="group"
+                aria-label="Advent wreath with five candles. Choose a candle to light it."
               >
                 <defs>
                   {ADVENT_CANDLES.map((c) => (
@@ -1295,9 +1301,15 @@ export default function AdventView({
                       key={candleId}
                       role="button"
                       tabIndex={0}
-                      aria-label={`${meta.theme} candle (${
+                      aria-label={`${meta.theme} candle, ${
                         isLit ? "lit" : "unlit"
-                      })`}
+                      }${
+                        !isLit && candleIsEarly(candleId)
+                          ? `. Traditionally lit on ${candleLightingDay.get(candleId)?.dateLabel}`
+                          : ""
+                      }`}
+                      aria-pressed={isLit}
+                      aria-disabled={!progressReady}
                       onClick={() => handleWreathCandleClick(candleId)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
@@ -1307,6 +1319,20 @@ export default function AdventView({
                       }}
                       className="cursor-pointer group focus:outline-none"
                     >
+                      {/* Visible keyboard focus ring */}
+                      <rect
+                        x={slot.cx - halfW - 8}
+                        y={topY - 44}
+                        width={slot.width + 16}
+                        height={slot.height + 56}
+                        rx="12"
+                        fill="none"
+                        stroke="#FDE68A"
+                        strokeWidth="2.5"
+                        strokeDasharray="5 4"
+                        className="opacity-0 group-focus-visible:opacity-100 transition-opacity"
+                        aria-hidden="true"
+                      />
                       {/* Warm Golden Candlelight Cast onto Nearby Pine Needles when Lit */}
                       {isLit && (
                         <ellipse
@@ -1446,6 +1472,7 @@ export default function AdventView({
                           topY={topY}
                           isChrist={candleId === "christ"}
                           seed={idx}
+                          animated={!reducedMotion}
                         />
                       ) : (
                         <circle
@@ -1530,11 +1557,17 @@ export default function AdventView({
               </p>
             </div>
 
-            <div className="pt-1">
+            <div className="pt-1 space-y-2">
+              {!focusedCandleIsLit && focusedCandleIsEarly && focusedCandleLightingDay && (
+                <p className="text-[11px] sm:text-xs text-[#D5C7B2] text-center">
+                  Traditionally lit on {focusedCandleLightingDay.dateLabel}. You can still light it now.
+                </p>
+              )}
               <button
                 type="button"
                 onClick={() => handleToggleCandle(focusedCandle.id)}
-                className={`w-full py-2.5 px-4 rounded-full text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition ${
+                disabled={!progressReady}
+                className={`w-full py-2.5 px-4 rounded-full text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition disabled:opacity-60 ${
                   focusedCandleIsLit
                     ? "bg-[#DFB164]/20 border border-[#FDE68A]/55 text-[#FDE68A] hover:bg-[#DFB164]/30"
                     : "bg-[#EFD091] hover:bg-[#E5C075] text-[#18120B] shadow-md"
