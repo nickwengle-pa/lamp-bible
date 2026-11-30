@@ -155,3 +155,13 @@ export interface ScanResult {
   actionableTakeaways: string[];
   reflectionQuestions: string[];
 }
+
+export type AdventCandleId = "hope" | "peace" | "joy" | "love" | "christ";
+
+export interface AdventProgress {
+  year: number;
+  litCandles: AdventCandleId[];
+  completedDays: string[];
+  reflections: Record<string, string>;
+  updatedAt: string;
+}

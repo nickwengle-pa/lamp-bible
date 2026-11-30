@@ -17,6 +17,7 @@ import {
   X,
   LogOut,
   RefreshCw,
+  Flame,
 } from "lucide-react";
 import {
   AppSettings,
@@ -39,12 +40,20 @@ import YouTubeSummarizerView from "./YouTubeSummarizerView";
 import BibleReaderView from "./BibleReaderView";
 import ScriptureScannerView from "./ScriptureScannerView";
 import WordStudyView from "./WordStudyView";
+import AdventView from "./AdventView";
 import SettingsModal from "./SettingsModal";
 import OnboardingGuideModal from "./OnboardingGuideModal";
 import AuthScreen from "./AuthScreen";
 import { LampMark, LampTitleLockup } from "./LampBrand";
 
-type ActiveTab = "library" | "words" | "record" | "youtube" | "bible" | "scan";
+type ActiveTab =
+  | "library"
+  | "advent"
+  | "words"
+  | "record"
+  | "youtube"
+  | "bible"
+  | "scan";
 
 const NAV_ITEMS: {
   id: ActiveTab;
@@ -53,6 +62,12 @@ const NAV_ITEMS: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { id: "library", label: "Home & Library", shortLabel: "Home", icon: Library },
+  {
+    id: "advent",
+    label: "Advent Wreath & Path",
+    shortLabel: "Advent",
+    icon: Flame,
+  },
   { id: "words", label: "Word & Guided Study", shortLabel: "Words", icon: Languages },
   { id: "bible", label: "Bible Reader", shortLabel: "Bible", icon: BookOpen },
   { id: "record", label: "Record Sermon", shortLabel: "Record", icon: Mic },
@@ -114,6 +129,15 @@ export default function VesselApp() {
     reopenEditor?: boolean;
   } | null>(null);
   const [reopenJournalOnOpen, setReopenJournalOnOpen] = useState(false);
+
+  // Remembers the Advent stepping-stone day the user jumped from so they can return in 1 tap
+  const [returnAdventDay, setReturnAdventDay] = useState<{
+    dayId: string;
+    title: string;
+  } | null>(null);
+  const [selectedAdventDayId, setSelectedAdventDayId] = useState<string | null>(
+    null
+  );
 
   useEffect(() => {
     const theme = loadThemePreference();
@@ -250,6 +274,8 @@ export default function VesselApp() {
     setHighlights({});
     setSelectedNoteId(null);
     setReturnLibraryNote(null);
+    setReturnAdventDay(null);
+    setSelectedAdventDayId(null);
     setSettingsOpen(false);
     setMobileMenuOpen(false);
     setTheologyNotes("");
@@ -373,7 +399,8 @@ export default function VesselApp() {
 
   const handleOpenScripture = (
     reference: string,
-    fromNote?: { id: string; title: string; reopenEditor?: boolean }
+    fromNote?: { id: string; title: string; reopenEditor?: boolean },
+    fromAdvent?: { dayId: string; title: string }
   ) => {
     const parsed = parseScriptureReference(reference);
     if (parsed) {
@@ -385,6 +412,7 @@ export default function VesselApp() {
       }));
     }
     setReturnLibraryNote(fromNote || null);
+    setReturnAdventDay(fromAdvent || null);
     setActiveTab("bible");
   };
 
@@ -397,8 +425,16 @@ export default function VesselApp() {
     setActiveTab("library");
   };
 
+  const handleReturnToAdvent = () => {
+    if (!returnAdventDay) return;
+    setSelectedAdventDayId(returnAdventDay.dayId);
+    setReturnAdventDay(null);
+    setActiveTab("advent");
+  };
+
   const handleOpenLibraryNote = (noteId: string) => {
     setReturnLibraryNote(null);
+    setReturnAdventDay(null);
     setSelectedNoteId(noteId);
     setActiveTab("library");
   };
@@ -773,6 +809,18 @@ export default function VesselApp() {
             </>
           )}
 
+          {activeTab === "advent" && (
+            <AdventView
+              settings={effectiveSettings}
+              initialSelectedDayId={selectedAdventDayId}
+              onConsumedInitialDay={() => setSelectedAdventDayId(null)}
+              onOpenScripture={(ref, fromAdvent) =>
+                handleOpenScripture(ref, undefined, fromAdvent)
+              }
+              onSaveStudyNote={handleSaveManualNote}
+            />
+          )}
+
           {activeTab === "words" && (
             <WordStudyView
               settings={effectiveSettings}
@@ -818,6 +866,9 @@ export default function VesselApp() {
               returnToLibraryNote={returnLibraryNote}
               onReturnToLibraryNote={handleReturnToLibraryNote}
               onDismissReturnLibraryNote={() => setReturnLibraryNote(null)}
+              returnToAdvent={returnAdventDay}
+              onReturnToAdvent={handleReturnToAdvent}
+              onDismissReturnAdvent={() => setReturnAdventDay(null)}
             />
           )}
 

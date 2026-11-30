@@ -110,6 +110,12 @@ interface BibleReaderViewProps {
   } | null;
   onReturnToLibraryNote?: () => void;
   onDismissReturnLibraryNote?: () => void;
+  returnToAdvent?: {
+    dayId: string;
+    title: string;
+  } | null;
+  onReturnToAdvent?: () => void;
+  onDismissReturnAdvent?: () => void;
 }
 
 const HIGHLIGHT_STYLES: Record<
@@ -156,6 +162,9 @@ export default function BibleReaderView({
   returnToLibraryNote = null,
   onReturnToLibraryNote,
   onDismissReturnLibraryNote,
+  returnToAdvent = null,
+  onReturnToAdvent,
+  onDismissReturnAdvent,
 }: BibleReaderViewProps) {
   const [book, setBook] = useState(initialBook || "John");
   const [chapter, setChapter] = useState(initialChapter || 1);
@@ -1014,8 +1023,8 @@ export default function BibleReaderView({
           </div>
         </div>
 
-        {/* High-Visibility Sticky "Back to Note" Return Bar */}
-        {(verseReturnStack.length > 0 || returnToLibraryNote) && (
+        {/* High-Visibility Sticky "Back to Note / Advent" Return Bar */}
+        {(verseReturnStack.length > 0 || returnToLibraryNote || returnToAdvent) && (
           <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl bg-[#9A6B24] dark:bg-[#DFB164] text-white dark:text-[#141210] px-3.5 py-2 shadow-md">
             {verseReturnStack.length > 0 ? (
               (() => {
@@ -1059,6 +1068,27 @@ export default function BibleReaderView({
                   type="button"
                   onClick={() => onDismissReturnLibraryNote?.()}
                   aria-label="Dismiss back to note bar"
+                  className="p-1 rounded-lg hover:bg-black/15 shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </>
+            ) : returnToAdvent ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onReturnToAdvent?.()}
+                  className="flex-1 text-left inline-flex items-center gap-2 text-xs font-bold hover:opacity-90 min-w-0 truncate"
+                >
+                  <ArrowLeft className="w-4 h-4 shrink-0" />
+                  <span className="truncate">
+                    Back to Advent · {returnToAdvent.title}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDismissReturnAdvent?.()}
+                  aria-label="Dismiss back to Advent bar"
                   className="p-1 rounded-lg hover:bg-black/15 shrink-0"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -2125,8 +2155,9 @@ export default function BibleReaderView({
         </div>
       )}
 
-      {/* Always-Reachable Floating Bottom "Back to Note" Pill (works on mobile & desktop, even when scrolled) */}
-      {!selectedVerse && (verseReturnStack.length > 0 || returnToLibraryNote) && (
+      {/* Always-Reachable Floating Bottom "Back to Note / Advent" Pill (works on mobile & desktop, even when scrolled) */}
+      {!selectedVerse &&
+        (verseReturnStack.length > 0 || returnToLibraryNote || returnToAdvent) && (
         <div className="fixed left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 bottom-[calc(4.6rem+env(safe-area-inset-bottom))] lg:bottom-6 z-40 flex justify-center pointer-events-none">
           <div className="pointer-events-auto inline-flex items-center gap-1.5 max-w-full rounded-full bg-[#1C1917]/95 dark:bg-[#DFB164] text-[#FAF7F2] dark:text-[#141210] border border-[#DFB164]/70 dark:border-[#9A6B24] shadow-2xl backdrop-blur-md pl-3.5 pr-1.5 py-2">
             {verseReturnStack.length > 0 ? (
@@ -2171,6 +2202,27 @@ export default function BibleReaderView({
                   type="button"
                   onClick={() => onDismissReturnLibraryNote?.()}
                   aria-label="Dismiss back to note"
+                  className="p-1.5 rounded-full text-[#D2C5B2] dark:text-[#3A2D1B] hover:bg-white/10 dark:hover:bg-black/10 shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </>
+            ) : returnToAdvent ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onReturnToAdvent?.()}
+                  className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold min-w-0 truncate active:scale-95 transition"
+                >
+                  <ArrowLeft className="w-4 h-4 text-[#DFB164] dark:text-[#141210] shrink-0" />
+                  <span className="truncate">
+                    Back to Advent · {returnToAdvent.title}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDismissReturnAdvent?.()}
+                  aria-label="Dismiss back to Advent"
                   className="p-1.5 rounded-full text-[#D2C5B2] dark:text-[#3A2D1B] hover:bg-white/10 dark:hover:bg-black/10 shrink-0"
                 >
                   <X className="w-3.5 h-3.5" />
