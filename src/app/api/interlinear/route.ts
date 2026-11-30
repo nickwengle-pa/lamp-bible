@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getSessionUser } from "@/lib/auth";
 import { parseScriptureReference } from "@/lib/bible-books";
 
 export interface InterlinearWord {
@@ -24,6 +25,9 @@ interface RawChapterInterlinear {
 const chapterCache = new Map<string, Map<number, InterlinearWord[]>>();
 
 export async function GET(request: Request) {
+  if (!(await getSessionUser(request))) {
+    return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
+  }
   try {
     const { searchParams } = new URL(request.url);
     const passage = searchParams.get("passage")?.trim() || "John 1:1";

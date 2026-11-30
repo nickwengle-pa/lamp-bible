@@ -48,6 +48,7 @@ import { aiHeaders, bibleHeaders } from "@/lib/client-api";
 import { pronounceWord } from "@/lib/pronounce";
 import AskVesselChat from "./AskVesselChat";
 import ShareVerseModal from "./ShareVerseModal";
+import { reportFums } from "@/lib/fums";
 import BibleAudioPlayer from "./BibleAudioPlayer";
 import RichNoteModal from "./RichNoteModal";
 import { plainTextToSafeHtml, sanitizeRichNoteHtml } from "@/lib/rich-text";
@@ -179,6 +180,11 @@ export default function BibleReaderView({
   const [chapterData, setChapterData] = useState<BibleChapterResponse | null>(
     null
   );
+
+  // API.Bible license: report each display of NIV / NLT / NASB text (FUMS).
+  useEffect(() => {
+    reportFums(chapterData?.fumsId);
+  }, [chapterData?.fumsId]);
   const [loadingChapter, setLoadingChapter] = useState(false);
   const [chapterError, setChapterError] = useState<string | null>(null);
 
@@ -1402,6 +1408,11 @@ export default function BibleReaderView({
                 );
               })}
             </div>
+          )}
+          {!loadingChapter && !chapterError && chapterData?.copyright && (
+            <p className="mt-6 pt-3 border-t border-[#E6DCCB] dark:border-[#2A2520] text-[11px] leading-relaxed text-[#8C7A65] dark:text-[#A89B8C]">
+              {chapterData.copyright}
+            </p>
           )}
 
           {/* Bottom Chapter Nav */}

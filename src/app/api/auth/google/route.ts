@@ -9,21 +9,44 @@ function toHex(bytes: Uint8Array): string {
     .join("");
 }
 
+/**
+ * Starts Google sign-in. The sign-in screen POSTs a form so the invite code and
+ * Owner Setup Key travel in the request body, not in a URL that browser history
+ * and logs keep. GET still works for a plain sign-in with no codes.
+ */
+export async function POST(request: Request) {
+  let inviteCode = "";
+  let ownerSetupKey = "";
+  try {
+    const form = await request.formData();
+    inviteCode = String(form.get("inviteCode") || "").trim();
+    ownerSetupKey = String(form.get("ownerSetupKey") || "").trim();
+  } catch {
+    // empty or non-form body: plain sign-in
+  }
+  return startGoogleSignIn(request, inviteCode, ownerSetupKey, 303);
+}
+
 export async function GET(request: Request) {
+  const url = new URL(request.url);
+  // The Owner Setup Key is accepted only by POST.
+  const inviteCode = url.searchParams.get("inviteCode")?.trim() || "";
+  return startGoogleSignIn(request, inviteCode, "", 307);
+}
+
+function startGoogleSignIn(
+  request: Request,
+  inviteCode: string,
+  ownerSetupKey: string,
+  status: 303 | 307
+) {
   const cfg = getGoogleOAuthConfig();
   const url = new URL(request.url);
   const origin = url.origin;
 
   if (!cfg) {
-    return NextResponse.redirect(
-      `${origin}/?authError=${encodeURIComponent(
-        "Google Sign-In is not configured yet on this deployment."
-      )}`
-    );
+    return NextResponse.redirect(`${origin}/?authError=not_configured`, 303);
   }
-
-  const inviteCode = url.searchParams.get("inviteCode")?.trim() || "";
-  const ownerSetupKey = url.searchParams.get("ownerSetupKey")?.trim() || "";
 
   const nonceBytes = new Uint8Array(24);
   crypto.getRandomValues(nonceBytes);
@@ -61,7 +84,7 @@ export async function GET(request: Request) {
     ...(isHttps ? ["Secure"] : []),
   ].join("; ");
 
-  const res = NextResponse.redirect(googleAuthUrl.toString());
+  const res = NextResponse.redirect(googleAuthUrl.toString(), status);
   res.headers.set("Set-Cookie", cookie);
   return res;
 }

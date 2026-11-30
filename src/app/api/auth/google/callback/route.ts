@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  AuthError,
   authenticateOrRegisterGoogleUser,
   buildSessionCookie,
   createSessionToken,
@@ -41,13 +42,14 @@ function buildClearStateCookie(request: Request): string {
   ].join("; ");
 }
 
+/** Redirects to the sign-in screen with a known error code (see lib/auth-errors). */
 function redirectWithError(
   origin: string,
-  message: string,
+  code: string,
   request: Request
 ): NextResponse {
   const res = NextResponse.redirect(
-    `${origin}/?authError=${encodeURIComponent(message)}`
+    `${origin}/?authError=${encodeURIComponent(code)}`
   );
   res.headers.append("Set-Cookie", buildClearStateCookie(request));
   return res;
@@ -61,7 +63,7 @@ export async function GET(request: Request) {
   if (!cfg) {
     return redirectWithError(
       origin,
-      "Google Sign-In is not configured on this server.",
+      "not_configured",
       request
     );
   }
@@ -70,7 +72,7 @@ export async function GET(request: Request) {
   if (googleError) {
     return redirectWithError(
       origin,
-      "Google sign-in was cancelled or denied.",
+      "cancelled",
       request
     );
   }
@@ -85,7 +87,7 @@ export async function GET(request: Request) {
   if (!code || !returnedState || !rawStateCookie) {
     return redirectWithError(
       origin,
-      "Your Google sign-in session expired. Please try again.",
+      "expired",
       request
     );
   }
@@ -102,13 +104,13 @@ export async function GET(request: Request) {
       ownerSetupKey?: string;
     };
   } catch {
-    return redirectWithError(origin, "Invalid sign-in state. Please try again.", request);
+    return redirectWithError(origin, "invalid_state", request);
   }
 
   if (!parsedState.nonce || parsedState.nonce !== returnedState) {
     return redirectWithError(
       origin,
-      "Security check failed for Google sign-in. Please try again.",
+      "security",
       request
     );
   }
@@ -135,7 +137,7 @@ export async function GET(request: Request) {
     if (!tokenRes.ok || !tokenJson?.access_token) {
       return redirectWithError(
         origin,
-        tokenJson?.error_description || "Could not verify Google authorization.",
+        "google_verify",
         request
       );
     }
@@ -165,7 +167,7 @@ export async function GET(request: Request) {
     ) {
       return redirectWithError(
         origin,
-        "Your Google account must have a verified email address to sign in.",
+        "unverified_email",
         request
       );
     }
@@ -189,8 +191,8 @@ export async function GET(request: Request) {
     res.headers.append("Set-Cookie", buildSessionCookie(token, request));
     return res;
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Google sign-in failed.";
-    return redirectWithError(origin, message, request);
+    const code = err instanceof AuthError ? err.code : "failed";
+    if (!(err instanceof AuthError)) console.error("Google sign-in failed", err);
+    return redirectWithError(origin, code, request);
   }
 }

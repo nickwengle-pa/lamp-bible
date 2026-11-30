@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { Mail, Lock, User, Church, Ticket, Loader2, AlertCircle, Sparkles } from "lucide-react";
 import { UserProfile } from "@/lib/types";
 import { LampTitleLockup } from "./LampBrand";
+import { authErrorMessage } from "@/lib/auth-errors";
 
 interface AuthScreenProps {
   userCount: number;
@@ -37,7 +38,7 @@ export default function AuthScreen({
     const params = new URLSearchParams(window.location.search);
     const authErr = params.get("authError");
     if (authErr) {
-      setError(authErr);
+      setError(authErrorMessage(authErr));
       params.delete("authError");
       const nextSearch = params.toString();
       const nextUrl =
@@ -47,11 +48,22 @@ export default function AuthScreen({
   }, []);
 
   const handleGoogleSignIn = () => {
-    const params = new URLSearchParams();
-    if (inviteCode.trim()) params.set("inviteCode", inviteCode.trim());
-    if (ownerSetupKey.trim()) params.set("ownerSetupKey", ownerSetupKey.trim());
-    const qs = params.toString();
-    window.location.href = `/api/auth/google${qs ? `?${qs}` : ""}`;
+    // POST a form so codes are not left in browser history or server logs.
+    const form = document.createElement("form");
+    form.method = "POST";
+    form.action = "/api/auth/google";
+    const add = (name: string, value: string) => {
+      if (!value.trim()) return;
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = name;
+      input.value = value.trim();
+      form.appendChild(input);
+    };
+    add("inviteCode", inviteCode);
+    add("ownerSetupKey", ownerSetupKey);
+    document.body.appendChild(form);
+    form.submit();
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -270,7 +282,7 @@ export default function AuthScreen({
               htmlFor="lamp-auth-password"
               className="text-xs font-medium text-[#6B635B] dark:text-[#A39A90] block mb-1"
             >
-              Password {mode === "signup" && "(min. 6 characters)"}
+              Password {mode === "signup" && "(min. 8 characters)"}
             </label>
             <div className="relative">
               <Lock className="w-4 h-4 text-[#8C8278] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -282,7 +294,7 @@ export default function AuthScreen({
                   mode === "signup" ? "new-password" : "current-password"
                 }
                 required
-                minLength={mode === "signup" ? 6 : undefined}
+                minLength={mode === "signup" ? 8 : undefined}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"

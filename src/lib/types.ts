@@ -104,6 +104,10 @@ export interface BibleChapterResponse {
   translation_name: string;
   verses: BibleVerse[];
   text: string;
+  /** Copyright notice the translation's license requires us to show with the text. */
+  copyright?: string;
+  /** API.Bible usage-reporting id (FUMS), reported by the client when the text is shown. */
+  fumsId?: string;
 }
 
 export interface AudioBibleTrack {

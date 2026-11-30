@@ -21,10 +21,22 @@ function detectLang(
   return "en";
 }
 
+/** A built-in device voice for the language, if the device has one. */
+function findDeviceVoice(lang: "el" | "he" | "en"): SpeechSynthesisVoice | null {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
+  const prefixes = lang === "he" ? ["he", "iw"] : [lang];
+  const voices = window.speechSynthesis.getVoices();
+  return (
+    voices.find((v) => prefixes.some((p) => v.lang.toLowerCase().startsWith(p))) ||
+    null
+  );
+}
+
 function speakWithWebSpeech(
   text: string,
   lang: "el" | "he" | "en",
-  onDone?: () => void
+  onDone?: () => void,
+  voice?: SpeechSynthesisVoice | null
 ) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) {
     onDone?.();
@@ -34,6 +46,7 @@ function speakWithWebSpeech(
   const synth = window.speechSynthesis;
   const utter = new SpeechSynthesisUtterance(text);
   utter.lang = lang === "el" ? "el-GR" : lang === "he" ? "he-IL" : "en-US";
+  if (voice) utter.voice = voice;
   utter.rate = 0.85;
   utter.volume = 1;
   utter.onend = () => onDone?.();
@@ -86,6 +99,15 @@ export function pronounceWord({
 
   const lang = detectLang(cleanText, language, strongs);
   const queryText = cleanText || cleanFallback;
+
+  // Prefer the device's own Greek / Hebrew voice when it has one: it is free,
+  // works offline and needs no server call. Otherwise use the audio endpoint.
+  const deviceVoice = findDeviceVoice(lang);
+  if (deviceVoice && cleanText) {
+    onStart?.();
+    speakWithWebSpeech(cleanText, lang, () => onEnd?.(), deviceVoice);
+    return;
+  }
   const url = `/api/pronounce?text=${encodeURIComponent(
     queryText
   )}&lang=${encodeURIComponent(lang)}`;
