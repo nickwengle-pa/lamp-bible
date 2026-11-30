@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { callGemini, resolveApiKey, resolveModel } from "@/lib/gemini";
 import { getSessionUser } from "@/lib/auth";
 import { getNoteById, updateNote } from "@/lib/storage";
+import { buildEffectiveTheologySystemInstruction } from "@/lib/theology";
 import {
   deleteGeminiFile,
   isGeminiFileName,
@@ -53,10 +54,13 @@ export async function POST(request: Request) {
     const transcript = await callGemini<string>({
       apiKey,
       model: resolveModel(request),
+      // Required on every AI route (AGENTS.md); the prompt below keeps the
+      // transcript faithful to the speaker rather than corrected toward it.
+      systemInstruction: await buildEffectiveTheologySystemInstruction("sermon"),
       parts: [
         { fileData: { mimeType, fileUri: body.fileUri } },
         {
-          text: "Transcribe this sermon recording into clean, readable English paragraphs. Keep the speaker's words; fix only obvious filler and false starts. Return plain text only, with no headings, commentary or markdown.",
+          text: "Transcribe this sermon recording into clean, readable English paragraphs. Keep the speaker's words exactly as preached, even where they differ from your guidance; fix only obvious filler and false starts. Do not add, correct or comment on anything. Return plain text only, with no headings, commentary or markdown.",
         },
       ],
       temperature: 0.1,
