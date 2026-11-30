@@ -2,8 +2,15 @@ import { NextResponse } from "next/server";
 import { callGemini, GeminiPart, resolveApiKey, resolveModel } from "@/lib/gemini";
 import { createNote } from "@/lib/storage";
 import { getSessionUser } from "@/lib/auth";
+import { enforceAiQuota } from "@/lib/ai-quota";
 import { buildEffectiveTheologySystemInstruction } from "@/lib/theology";
 import { StudyNote } from "@/lib/types";
+import {
+  GeminiUploadedFile,
+  deleteGeminiFile,
+  uploadAudioToGeminiFiles,
+  waitForGeminiFileActive,
+} from "@/lib/gemini-files";
 
 interface SermonAIOutput {
   title: string;
@@ -15,44 +22,6 @@ interface SermonAIOutput {
   scriptureReferences: { reference: string; context: string }[];
   actionableTakeaways: string[];
   reflectionQuestions: string[];
-  transcript?: string;
-}
-
-async function uploadAudioToGeminiFiles(
-  audioBytes: ArrayBuffer,
-  mimeType: string,
-  apiKey: string
-): Promise<{ fileUri: string; mimeType: string }> {
-  const cleanMime = mimeType.split(";")[0] || "audio/webm";
-  const uploadRes = await fetch(
-    `https://generativelanguage.googleapis.com/upload/v1beta/files?uploadType=media&key=${encodeURIComponent(
-      apiKey
-    )}`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": cleanMime,
-        "X-Goog-Upload-Protocol": "raw",
-      },
-      body: audioBytes,
-    }
-  );
-
-  const json = (await uploadRes.json().catch(() => null)) as {
-    file?: { uri?: string; mimeType?: string };
-    error?: { message?: string };
-  } | null;
-  if (!uploadRes.ok || !json?.file?.uri) {
-    throw new Error(
-      json?.error?.message ||
-        `Could not upload sermon audio to Gemini Files API (${uploadRes.status}).`
-    );
-  }
-
-  return {
-    fileUri: json.file.uri as string,
-    mimeType: (json.file.mimeType as string) || cleanMime,
-  };
 }
 
 export async function POST(request: Request) {
@@ -64,6 +33,9 @@ export async function POST(request: Request) {
         { status: 401 }
       );
     }
+
+    const overLimit = await enforceAiQuota(request, user);
+    if (overLimit) return overLimit;
 
     const apiKey = resolveApiKey(request);
     const model = resolveModel(request);
@@ -87,6 +59,7 @@ export async function POST(request: Request) {
     let liveTranscript = "";
     let durationSeconds: number | undefined;
     let audioPart: GeminiPart | null = null;
+    let uploadedFile: GeminiUploadedFile | null = null;
 
     if (contentType.includes("multipart/form-data")) {
       const form = await request.formData();
@@ -105,10 +78,18 @@ export async function POST(request: Request) {
         const mime = (audioFile.type || "audio/webm").split(";")[0];
         // Upload directly to Gemini Files API so 45-90 min sermons work reliably!
         const uploaded = await uploadAudioToGeminiFiles(bytes, mime, apiKey);
+        uploadedFile = uploaded;
+        // Large files are still PROCESSING right after upload.
+        try {
+          await waitForGeminiFileActive(uploaded.name, apiKey);
+        } catch (err) {
+          await deleteGeminiFile(uploaded.name, apiKey);
+          throw err;
+        }
         audioPart = {
           fileData: {
             mimeType: uploaded.mimeType,
-            fileUri: uploaded.fileUri,
+            fileUri: uploaded.uri,
           },
         };
       }
@@ -195,27 +176,30 @@ Return ONLY valid JSON matching this exact schema:
     }
   ],
   "actionableTakeaways": ["3 to 5 concrete, practical life applications for the week ahead"],
-  "reflectionQuestions": ["2 to 4 thoughtful journaling or small-group reflection questions"],
-  "transcript": "${
-    hasAudio
-      ? "A clean, readable transcript of the audio recording"
-      : hasLiveTranscript
-      ? "A cleaned-up, properly punctuated version of the live transcript"
-      : "Empty string since no audio or transcript was provided"
-  }"
-}`;
+  "reflectionQuestions": ["2 to 4 thoughtful journaling or small-group reflection questions"]
+}
+Do NOT include a transcript: it is produced separately.`;
 
     parts.push({ text: promptText });
 
-    const aiData = await callGemini<SermonAIOutput>({
-      apiKey,
-      model,
-      systemInstruction: await buildEffectiveTheologySystemInstruction("sermon"),
-      parts,
-      jsonMode: true,
-      temperature: 0.35,
-      timeoutMs: 55000,
-    });
+    let aiData: SermonAIOutput;
+    try {
+      aiData = await callGemini<SermonAIOutput>({
+        apiKey,
+        model,
+        systemInstruction: await buildEffectiveTheologySystemInstruction("sermon"),
+        parts,
+        jsonMode: true,
+        temperature: 0.35,
+        // Notes only (a small JSON object): no 12,000-token transcript in this call.
+        maxOutputTokens: 8192,
+        timeoutMs: 90000,
+        maxAttempts: 2,
+      });
+    } catch (err) {
+      if (uploadedFile) await deleteGeminiFile(uploadedFile.name, apiKey);
+      throw err;
+    }
 
     const now = new Date().toISOString();
     const note: StudyNote = {
@@ -244,12 +228,27 @@ Return ONLY valid JSON matching this exact schema:
         ? aiData.reflectionQuestions
         : [],
       personalNotes: rawNotes.trim() || "",
-      transcript: aiData.transcript?.trim() || liveTranscript.trim() || undefined,
+      // The full audio transcript is written by /api/ai/sermon/transcript afterwards.
+      transcript: liveTranscript.trim() || undefined,
       durationSeconds,
     };
 
     const saved = await createNote(note, user.id);
-    return NextResponse.json({ note: saved }, { status: 201 });
+    return NextResponse.json(
+      {
+        note: saved,
+        ...(uploadedFile
+          ? {
+              transcriptJob: {
+                fileName: uploadedFile.name,
+                fileUri: uploadedFile.uri,
+                mimeType: uploadedFile.mimeType,
+              },
+            }
+          : {}),
+      },
+      { status: 201 }
+    );
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Failed to process sermon notes";

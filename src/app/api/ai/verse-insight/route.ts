@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { callGemini, resolveApiKey, resolveModel } from "@/lib/gemini";
 import { getSessionUser } from "@/lib/auth";
+import { enforceAiQuota } from "@/lib/ai-quota";
 import { buildEffectiveTheologySystemInstruction } from "@/lib/theology";
 import {
   fetchGroundedVerseLexicon,
@@ -17,6 +18,9 @@ export async function POST(request: Request) {
         { status: 401 }
       );
     }
+
+    const overLimit = await enforceAiQuota(request, user);
+    if (overLimit) return overLimit;
 
     const apiKey = resolveApiKey(request);
     const model = resolveModel(request);

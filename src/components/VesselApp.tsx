@@ -335,6 +335,11 @@ export default function VesselApp() {
     setActiveTab("library");
   };
 
+  /** A note changed in the background (the sermon transcript finishing). */
+  const handleNoteUpdated = useCallback((note: StudyNote) => {
+    setNotes((prev) => prev.map((n) => (n.id === note.id ? note : n)));
+  }, []);
+
   const handleSaveManualNote = async (
     payload: Partial<StudyNote>
   ): Promise<StudyNote | null> => {
@@ -890,8 +895,11 @@ export default function VesselApp() {
           <div className={activeTab === "record" ? "block" : "hidden"}>
             <SermonRecorderView
               settings={effectiveSettings}
+              userId={user.id}
               existingSeries={existingSeries}
               onNoteCreated={handleNoteCreated}
+              onNoteUpdated={handleNoteUpdated}
+              onNotice={setSaveNotice}
               onOpenSettings={() => setSettingsOpen(true)}
               onRecordingStatusChange={setRecorderStatus}
             />

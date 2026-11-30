@@ -25,6 +25,10 @@ export interface GeminiRequestOptions {
   jsonMode?: boolean;
   temperature?: number;
   timeoutMs?: number;
+  /** Cap on output tokens (keeps long answers from running past the timeout). */
+  maxOutputTokens?: number;
+  /** How many models to try in total (primary + fallbacks). Default: all. */
+  maxAttempts?: number;
 }
 
 export function resolveApiKey(request: Request): string | null {
@@ -64,8 +68,16 @@ const FALLBACK_MODELS = [
   "gemini-3.5-flash",
 ];
 
+/** Thrown when Gemini says the quota is used up (HTTP 429). */
+export class GeminiQuotaError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "GeminiQuotaError";
+  }
+}
+
 function isRetryableOverload(status: number, message: string): boolean {
-  if (status === 429 || status === 503 || status === 500) return true;
+  if (status === 503 || status === 500) return true;
   const lower = message.toLowerCase();
   return (
     lower.includes("high demand") ||
@@ -89,7 +101,7 @@ export async function callGemini<T = string>(
   const candidates = [
     primaryModel,
     ...FALLBACK_MODELS.filter((m) => m !== primaryModel),
-  ];
+  ].slice(0, Math.max(1, options.maxAttempts ?? FALLBACK_MODELS.length + 1));
 
   const body: Record<string, unknown> = {
     contents: [
@@ -101,6 +113,7 @@ export async function callGemini<T = string>(
     generationConfig: {
       temperature: options.temperature ?? 0.4,
       ...(options.jsonMode ? { responseMimeType: "application/json" } : {}),
+      ...(options.maxOutputTokens ? { maxOutputTokens: options.maxOutputTokens } : {}),
     },
   };
 
@@ -114,16 +127,18 @@ export async function callGemini<T = string>(
   const perAttemptTimeout = options.timeoutMs ?? 25000;
   let lastError = "Gemini API request failed.";
   let payload: any = null;
+  let quotaHits = 0;
 
   for (const model of candidates) {
+    // Key goes in a header, not the URL, so it never lands in request logs.
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
       model
-    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    )}:generateContent`;
 
     try {
       const response = await fetch(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body: serializedBody,
         signal: AbortSignal.timeout(perAttemptTimeout),
       });
@@ -144,6 +159,18 @@ export async function callGemini<T = string>(
         `Gemini API error (${response.status}): ${response.statusText}`;
       lastError = errMsg;
 
+      if (response.status === 429) {
+        // A quota error, not an overload: try one other model (they have
+        // separate free quotas), then stop instead of burning every model.
+        quotaHits += 1;
+        if (quotaHits >= 2) {
+          throw new GeminiQuotaError(
+            "The free AI quota is used up for now. Please try again later (it resets daily)."
+          );
+        }
+        continue;
+      }
+
       if (!isRetryableOverload(response.status, errMsg)) {
         throw new Error(errMsg);
       }
@@ -162,6 +189,11 @@ export async function callGemini<T = string>(
   }
 
   if (!payload) {
+    if (quotaHits > 0) {
+      throw new GeminiQuotaError(
+        "The free AI quota is used up for now. Please try again later (it resets daily)."
+      );
+    }
     throw new Error(lastError);
   }
 
@@ -179,6 +211,8 @@ export async function callGemini<T = string>(
     );
   }
 
+  const finishReason: string | undefined = payload?.candidates?.[0]?.finishReason;
+
   if (!options.jsonMode) {
     return text as unknown as T;
   }
@@ -194,7 +228,9 @@ export async function callGemini<T = string>(
     return JSON.parse(cleaned) as T;
   } catch {
     throw new Error(
-      "Gemini returned malformed JSON. Try running the request again."
+      finishReason === "MAX_TOKENS"
+        ? "The AI answer was too long and got cut off. Try again, or shorten the input."
+        : "Gemini returned malformed JSON. Try running the request again."
     );
   }
 }
