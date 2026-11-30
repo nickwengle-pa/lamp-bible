@@ -82,14 +82,41 @@ const WREATH_PAINT_ORDER: AdventCandleId[] = [
 // Gentle left-side S-curve lane offsets (in px) for the 36px numbered circles
 const FOOTSTEP_LANE_OFFSETS = [8, 28, 44, 26, 6, 24, 38];
 
-const WEEK_LABELS: Record<AdventCandleId, { kicker: string; heading: string }> =
-  {
-    hope: { kicker: "WEEK ONE", heading: "Hope" },
-    peace: { kicker: "WEEK TWO", heading: "Peace" },
-    joy: { kicker: "WEEK THREE", heading: "Joy" },
-    love: { kicker: "WEEK FOUR", heading: "Love" },
-    christ: { kicker: "DECEMBER 25", heading: "Christ the Light" },
-  };
+const WEEK_LABELS: Record<
+  AdventCandleId,
+  { numeral: string; kicker: string; heading: string; whisper: string }
+> = {
+  hope: {
+    numeral: "I",
+    kicker: "First Week of Advent",
+    heading: "Hope",
+    whisper: "Watching & waiting for the promised Light",
+  },
+  peace: {
+    numeral: "II",
+    kicker: "Second Week of Advent",
+    heading: "Peace",
+    whisper: "Preparing room for the Prince of Peace",
+  },
+  joy: {
+    numeral: "III",
+    kicker: "Third Week · Gaudete",
+    heading: "Joy",
+    whisper: "Good news of great joy for all people",
+  },
+  love: {
+    numeral: "IV",
+    kicker: "Fourth Week of Advent",
+    heading: "Love",
+    whisper: "God's redeeming love drawing near as Immanuel",
+  },
+  christ: {
+    numeral: "✦",
+    kicker: "December 25 · Nativity",
+    heading: "Christ the Light",
+    whisper: "The Word became flesh and dwelt among us",
+  },
+};
 
 function buildFlameKeyframes(cx: number, topY: number, h: number): string {
   const bY = topY - 5;
@@ -260,6 +287,194 @@ function TrailFootprints({
         />
       </g>
     </svg>
+  );
+}
+
+function AdventChapterThreshold({
+  candle,
+  isFirst,
+  onSelectCandle,
+}: {
+  candle: AdventCandleMeta;
+  isFirst: boolean;
+  onSelectCandle: () => void;
+}) {
+  const meta = WEEK_LABELS[candle.id];
+  const isChrist = candle.id === "christ";
+  const gradId = `chapter-arc-${candle.id}`;
+  const swashId = `chapter-swash-${candle.id}`;
+
+  return (
+    <div className={isFirst ? "pt-1 pb-2" : "pt-5 pb-2"}>
+      {/* Organic Curved Starlight Horizon Arc Between Weeks (No Box / Straight Line) */}
+      {!isFirst && (
+        <svg
+          viewBox="0 0 340 34"
+          className="w-full h-8 mb-2 overflow-visible pointer-events-none select-none"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#DFB164" stopOpacity="0" />
+              <stop
+                offset="28%"
+                stopColor={candle.badgeColor}
+                stopOpacity="0.45"
+              />
+              <stop offset="50%" stopColor="#DFB164" stopOpacity="0.85" />
+              <stop
+                offset="72%"
+                stopColor={candle.badgeColor}
+                stopOpacity="0.45"
+              />
+              <stop offset="100%" stopColor="#DFB164" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+
+          {/* Gentle S-Wave Horizon Curve Echoing the Winding Footpath */}
+          <path
+            d="M 8 24 C 92 6, 142 6, 170 15 C 198 24, 248 24, 332 8"
+            fill="none"
+            stroke={`url(#${gradId})`}
+            strokeWidth="1.35"
+            strokeLinecap="round"
+          />
+
+          {/* Left & Right Tiny Botanical Sprig Leaves Along the Crest */}
+          <path
+            d="M 150 14 Q 142 8, 135 12 Q 143 16, 150 14 Z"
+            fill="#DFB164"
+            opacity="0.55"
+          />
+          <path
+            d="M 190 16 Q 198 10, 205 14 Q 197 18, 190 16 Z"
+            fill="#DFB164"
+            opacity="0.55"
+          />
+
+          {/* 8-Point Bethlehem Star Crest at the Center */}
+          <g transform="translate(170, 15)">
+            <circle r="10" fill={candle.badgeColor} opacity="0.14" />
+            <path
+              d="M 0 -8.5 L 1.6 -1.6 L 8.5 0 L 1.6 1.6 L 0 8.5 L -1.6 1.6 L -8.5 0 L -1.6 -1.6 Z"
+              fill="#EFD091"
+            />
+            <path
+              d="M -4.5 -4.5 L -0.8 -0.3 L -4.5 4.5 L -0.3 0.8 L 4.5 4.5 L 0.8 0.3 L 4.5 -4.5 L 0.3 -0.8 Z"
+              fill={candle.badgeColor}
+              opacity="0.75"
+            />
+          </g>
+        </svg>
+      )}
+
+      {/* Open-Air Illuminated Manuscript Trailhead (Zero Rectangle / Zero Border) */}
+      <button
+        type="button"
+        onClick={onSelectCandle}
+        className="group relative w-full text-left flex items-center gap-3.5 py-1 px-1 focus:outline-none"
+      >
+        {/* Calligraphic Crescent + Illuminated Roman Numeral Emblem */}
+        <div className="relative w-12 h-12 shrink-0 flex items-center justify-center">
+          <svg
+            viewBox="0 0 52 52"
+            className="absolute inset-0 w-full h-full overflow-visible pointer-events-none"
+            aria-hidden="true"
+          >
+            {/* Delicate Open Botanical / Celestial Crescent Arc (Never a Closed Box) */}
+            <path
+              d="M 37 7 A 21 21 0 1 0 39 44"
+              fill="none"
+              stroke={candle.badgeColor}
+              strokeWidth="1.4"
+              strokeLinecap="round"
+              opacity="0.55"
+            />
+            <path
+              d="M 32 10 A 17 17 0 1 0 34 41"
+              fill="none"
+              stroke="#DFB164"
+              strokeWidth="0.9"
+              strokeDasharray="2 3"
+              strokeLinecap="round"
+              opacity="0.65"
+            />
+            {/* Tiny Star Terminal at Top of Crescent */}
+            <circle cx="37" cy="7" r="1.8" fill="#EFD091" />
+          </svg>
+
+          {isChrist ? (
+            <svg
+              viewBox="0 0 28 28"
+              className="w-6 h-6 text-[#F59E0B] group-hover:scale-110 transition-transform"
+              aria-hidden="true"
+            >
+              <path
+                d="M 14 1 L 16.4 11.6 L 27 14 L 16.4 16.4 L 14 27 L 11.6 16.4 L 1 14 L 11.6 11.6 Z"
+                fill="currentColor"
+              />
+            </svg>
+          ) : (
+            <span
+              style={{ color: candle.badgeColor }}
+              className="font-serif italic text-2xl sm:text-[26px] font-semibold leading-none tracking-tight opacity-90 dark:brightness-125 group-hover:scale-105 transition-transform"
+            >
+              {meta.numeral}
+            </span>
+          )}
+        </div>
+
+        {/* Floating Open-Air Editorial Typography + Tapered Quill Swash */}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <span
+              style={{ backgroundColor: candle.badgeColor }}
+              className="w-1.5 h-1.5 rotate-45 shrink-0"
+              aria-hidden="true"
+            />
+            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#9A6B24] dark:text-[#EFD091]">
+              {meta.kicker}
+            </span>
+          </div>
+
+          <h3
+            className={`font-serif italic text-[28px] sm:text-[32px] leading-[1.08] tracking-tight mt-0.5 transition-colors ${
+              isChrist
+                ? "text-[#9A6B24] dark:text-[#F7D994]"
+                : "text-[#1C1917] dark:text-[#FAF7F2] group-hover:text-[#8C5E1A] dark:group-hover:text-[#EFD091]"
+            }`}
+          >
+            {meta.heading}
+          </h3>
+
+          <p className="font-serif italic text-xs text-[#786E63] dark:text-[#A99E91] mt-0.5">
+            {meta.whisper}
+          </p>
+
+          {/* Tapered Calligraphic Gold Flourish Under the Heading */}
+          <svg
+            viewBox="0 0 132 8"
+            className="w-28 h-2 mt-1 overflow-visible pointer-events-none"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id={swashId} x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor={candle.badgeColor} stopOpacity="0.8" />
+                <stop offset="55%" stopColor="#DFB164" stopOpacity="0.65" />
+                <stop offset="100%" stopColor="#DFB164" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M 0 5.5 Q 44 0.5, 130 5"
+              fill="none"
+              stroke={`url(#${swashId})`}
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+          </svg>
+        </div>
+      </button>
+    </div>
   );
 }
 
@@ -1419,38 +1634,22 @@ export default function AdventView({
           </div>
 
           {/* 5 Week Sections with Winding Footstep Trail */}
-          <div className="px-4 sm:px-5 py-4 space-y-6">
-            {weekGroups.map((group) => {
-              const labelMeta = WEEK_LABELS[group.candle.id];
-
+          <div className="px-4 sm:px-5 py-4 space-y-2">
+            {weekGroups.map((group, groupIdx) => {
               return (
                 <div
                   key={group.candle.id}
                   ref={(el) => {
                     weekSectionRefs.current[group.candle.id] = el;
                   }}
-                  className="space-y-2 scroll-mt-20"
+                  className="space-y-1 scroll-mt-20"
                 >
-                  {/* Editorial Week Banner */}
-                  <button
-                    type="button"
-                    onClick={() => setFocusedCandleId(group.candle.id)}
-                    className="w-full text-left rounded-2xl px-4 py-3 bg-[#F6F0E4] dark:bg-[#201B16] border border-[#E6DAC5] dark:border-[#322A22] hover:border-[#C89B54] transition flex items-center justify-between gap-3"
-                  >
-                    <div>
-                      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#9A6B24] dark:text-[#EFD091]">
-                        {labelMeta.kicker}
-                      </p>
-                      <p className="font-serif italic text-xl sm:text-2xl text-[#1C1917] dark:text-[#FAF7F2] leading-tight mt-0.5">
-                        {labelMeta.heading}
-                      </p>
-                    </div>
-                    <span
-                      style={{ backgroundColor: group.candle.badgeColor }}
-                      className="w-3 h-3 rounded-full shrink-0 opacity-85"
-                      aria-hidden="true"
-                    />
-                  </button>
+                  {/* Unboxed Illuminated Starlight & Crescent Chapter Trailhead */}
+                  <AdventChapterThreshold
+                    candle={group.candle}
+                    isFirst={groupIdx === 0}
+                    onSelectCandle={() => setFocusedCandleId(group.candle.id)}
+                  />
 
                   {/* Winding S-Curve Footstep Steps */}
                   <div className="pt-1">
