@@ -325,13 +325,63 @@ function extractSafeClassesFromAttrs(tagName: string, attrs: string): string[] {
   return Array.from(found);
 }
 
+const DANGEROUS_BLOCK_RE =
+  /<\s*(script|style|iframe|object|embed|svg|math|noscript|template|textarea|title)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi;
+
+/** Removes dangerous elements with their content, repeating until nothing changes. */
+function stripDangerousBlocks(input: string): string {
+  let html = input;
+  for (let i = 0; i < 10; i++) {
+    const next = html.replace(/<!--[\s\S]*?-->/g, "").replace(DANGEROUS_BLOCK_RE, "");
+    if (next === html) break;
+    html = next;
+  }
+  return html;
+}
+
+const TAG_AT_START_RE = /^<\s*(\/?)\s*([a-zA-Z][a-zA-Z0-9]*)\b([^<>]*)>/;
+
+function rewriteTag(slash: string, rawTag: string, attrs: string): string {
+  const isClosing = slash === "/";
+  const lowerTag = rawTag.toLowerCase();
+  const tag = lowerTag === "font" ? "span" : lowerTag;
+  if (!ALLOWED_TAGS.has(tag)) return "";
+  if (tag === "br") return isClosing ? "" : "<br />";
+  if (isClosing) return `</${tag}>`;
+  const safeClasses = extractSafeClassesFromAttrs(lowerTag, attrs);
+  return safeClasses.length > 0 ? `<${tag} class="${safeClasses.join(" ")}">` : `<${tag}>`;
+}
+
+function rewriteTagsStrict(html: string): string {
+  let out = "";
+  let i = 0;
+  while (i < html.length) {
+    const lt = html.indexOf("<", i);
+    const gtText = (chunk: string) => chunk.replace(/>/g, "&gt;");
+    if (lt === -1) {
+      out += gtText(html.slice(i));
+      break;
+    }
+    out += gtText(html.slice(i, lt));
+    const m = TAG_AT_START_RE.exec(html.slice(lt));
+    if (m) {
+      out += rewriteTag(m[1], m[2], m[3] || "");
+      i = lt + m[0].length;
+    } else {
+      out += "&lt;";
+      i = lt + 1;
+    }
+  }
+  return out;
+}
+
 /**
  * Strictly sanitizes rich note HTML for safe storage & rendering on both server and client.
  */
 export function sanitizeRichNoteHtml(raw: string, maxChars = 30000): string {
   if (!raw || typeof raw !== "string") return "";
 
-  let html = raw
+  let html = stripDangerousBlocks(raw)
     // Normalize non-breaking spaces inserted by contentEditable so Scripture auto-linking & wrapping always work
     .replace(/&nbsp;|&#160;|&#x0*a0;|\u00a0/gi, " ")
     // Remove HTML comments
@@ -346,32 +396,11 @@ export function sanitizeRichNoteHtml(raw: string, maxChars = 30000): string {
       ""
     );
 
-  // Rewrite all remaining tags through the strict allowlist
-  html = html.replace(/<\s*(\/?)\s*([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>/g, (_full, slash, rawTag, attrs) => {
-    const isClosing = slash === "/";
-    const lowerTag = String(rawTag).toLowerCase();
-
-    // Normalize <font> to <span>
-    const tag = lowerTag === "font" ? "span" : lowerTag;
-
-    if (!ALLOWED_TAGS.has(tag)) {
-      return "";
-    }
-
-    if (tag === "br") {
-      return isClosing ? "" : "<br />";
-    }
-
-    if (isClosing) {
-      return `</${tag}>`;
-    }
-
-    const safeClasses = extractSafeClassesFromAttrs(lowerTag, String(attrs || ""));
-    if (safeClasses.length > 0) {
-      return `<${tag} class="${safeClasses.join(" ")}">`;
-    }
-    return `<${tag}>`;
-  });
+  // Rewrite every tag through the strict allowlist in ONE left-to-right scan.
+  // Any "<" that does not start a well-formed tag is escaped to "&lt;", and
+  // removed tags leave nothing behind, so leftover characters can never join
+  // up into a new tag (e.g. "<<img>img onerror=...>").
+  html = rewriteTagsStrict(html);
 
   // Unwrap redundant classless <span>...</span> left by contentEditable or temporary inline links
   let prev = "";
