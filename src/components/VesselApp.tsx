@@ -41,6 +41,8 @@ import BibleReaderView from "./BibleReaderView";
 import ScriptureScannerView from "./ScriptureScannerView";
 import WordStudyView from "./WordStudyView";
 import AdventView from "./AdventView";
+import PlansView from "./PlansView";
+import { getPlanDefinition } from "@/lib/plans/registry";
 import SettingsModal from "./SettingsModal";
 import OnboardingGuideModal from "./OnboardingGuideModal";
 import AuthScreen from "./AuthScreen";
@@ -48,7 +50,7 @@ import { LampMark, LampTitleLockup } from "./LampBrand";
 
 type ActiveTab =
   | "library"
-  | "advent"
+  | "plans"
   | "words"
   | "record"
   | "youtube"
@@ -63,9 +65,9 @@ const NAV_ITEMS: {
 }[] = [
   { id: "library", label: "Home & Library", shortLabel: "Home", icon: Library },
   {
-    id: "advent",
-    label: "Advent Wreath & Path",
-    shortLabel: "Advent",
+    id: "plans",
+    label: "Reading Plans",
+    shortLabel: "Plans",
     icon: Flame,
   },
   { id: "words", label: "Word & Guided Study", shortLabel: "Words", icon: Languages },
@@ -130,12 +132,15 @@ export default function VesselApp() {
   } | null>(null);
   const [reopenJournalOnOpen, setReopenJournalOnOpen] = useState(false);
 
-  // Remembers the Advent stepping-stone day the user jumped from so they can return in 1 tap
-  const [returnAdventDay, setReturnAdventDay] = useState<{
+  // Reading plans: which plan is open (null = the Plans hub), and the plan day
+  // the user jumped to the Bible Reader from, so they can return in 1 tap
+  const [openPlanId, setOpenPlanId] = useState<string | null>(null);
+  const [returnPlanDay, setReturnPlanDay] = useState<{
+    planId: string;
     dayId: string;
     title: string;
   } | null>(null);
-  const [selectedAdventDayId, setSelectedAdventDayId] = useState<string | null>(
+  const [selectedPlanDayId, setSelectedPlanDayId] = useState<string | null>(
     null
   );
 
@@ -274,8 +279,9 @@ export default function VesselApp() {
     setHighlights({});
     setSelectedNoteId(null);
     setReturnLibraryNote(null);
-    setReturnAdventDay(null);
-    setSelectedAdventDayId(null);
+    setReturnPlanDay(null);
+    setSelectedPlanDayId(null);
+    setOpenPlanId(null);
     setSettingsOpen(false);
     setMobileMenuOpen(false);
     setTheologyNotes("");
@@ -339,19 +345,29 @@ export default function VesselApp() {
     return null;
   };
 
-  const handleUpdateNote = async (id: string, updates: Partial<StudyNote>) => {
-    const res = await fetch(`/api/notes/${encodeURIComponent(id)}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(updates),
-    });
-    if (res.ok) {
+  const updateNoteRecord = async (
+    id: string,
+    updates: Partial<StudyNote>
+  ): Promise<StudyNote | null> => {
+    try {
+      const res = await fetch(`/api/notes/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updates),
+      });
+      if (!res.ok) return null;
       const data = (await res.json()) as { note?: StudyNote };
-      if (data.note) {
-        const updated = data.note;
-        setNotes((prev) => prev.map((n) => (n.id === id ? updated : n)));
-      }
+      if (!data.note) return null;
+      const updated = data.note;
+      setNotes((prev) => prev.map((n) => (n.id === id ? updated : n)));
+      return updated;
+    } catch {
+      return null;
     }
+  };
+
+  const handleUpdateNote = async (id: string, updates: Partial<StudyNote>) => {
+    await updateNoteRecord(id, updates);
   };
 
   const handleDeleteNote = async (id: string) => {
@@ -400,7 +416,7 @@ export default function VesselApp() {
   const handleOpenScripture = (
     reference: string,
     fromNote?: { id: string; title: string; reopenEditor?: boolean },
-    fromAdvent?: { dayId: string; title: string }
+    fromPlan?: { planId: string; dayId: string; title: string }
   ) => {
     const parsed = parseScriptureReference(reference);
     if (parsed) {
@@ -412,7 +428,7 @@ export default function VesselApp() {
       }));
     }
     setReturnLibraryNote(fromNote || null);
-    setReturnAdventDay(fromAdvent || null);
+    setReturnPlanDay(fromPlan || null);
     setActiveTab("bible");
   };
 
@@ -425,16 +441,22 @@ export default function VesselApp() {
     setActiveTab("library");
   };
 
-  const handleReturnToAdvent = () => {
-    if (!returnAdventDay) return;
-    setSelectedAdventDayId(returnAdventDay.dayId);
-    setReturnAdventDay(null);
-    setActiveTab("advent");
+  const handleReturnToPlan = () => {
+    if (!returnPlanDay) return;
+    setOpenPlanId(returnPlanDay.planId);
+    setSelectedPlanDayId(returnPlanDay.dayId);
+    setReturnPlanDay(null);
+    setActiveTab("plans");
+  };
+
+  const handleOpenPlan = (planId: string) => {
+    setOpenPlanId(planId);
+    setActiveTab("plans");
   };
 
   const handleOpenLibraryNote = (noteId: string) => {
     setReturnLibraryNote(null);
-    setReturnAdventDay(null);
+    setReturnPlanDay(null);
     setSelectedNoteId(noteId);
     setActiveTab("library");
   };
@@ -771,7 +793,9 @@ export default function VesselApp() {
                 onOpenScripture={handleOpenScripture}
                 reopenJournalOnOpen={reopenJournalOnOpen}
                 onConsumedReopenJournal={() => setReopenJournalOnOpen(false)}
-                onQuickNavigate={(tab) => setActiveTab(tab)}
+                onQuickNavigate={(tab) =>
+                  tab === "advent" ? handleOpenPlan("advent") : setActiveTab(tab)
+                }
                 onOpenGuide={() => setGuideOpen(true)}
               />
 
@@ -809,17 +833,26 @@ export default function VesselApp() {
             </>
           )}
 
-          {activeTab === "advent" && (
-            <AdventView
-              settings={effectiveSettings}
-              initialSelectedDayId={selectedAdventDayId}
-              onConsumedInitialDay={() => setSelectedAdventDayId(null)}
-              onOpenScripture={(ref, fromAdvent) =>
-                handleOpenScripture(ref, undefined, fromAdvent)
-              }
-              onSaveStudyNote={handleSaveManualNote}
-            />
-          )}
+          {activeTab === "plans" &&
+            (openPlanId === "advent" ? (
+              <AdventView
+                settings={effectiveSettings}
+                initialSelectedDayId={selectedPlanDayId}
+                onConsumedInitialDay={() => setSelectedPlanDayId(null)}
+                onOpenScripture={(ref, fromDay) =>
+                  handleOpenScripture(
+                    ref,
+                    undefined,
+                    fromDay ? { planId: "advent", ...fromDay } : undefined
+                  )
+                }
+                onSaveStudyNote={handleSaveManualNote}
+                onUpdateStudyNote={updateNoteRecord}
+                onBackToPlans={() => setOpenPlanId(null)}
+              />
+            ) : (
+              <PlansView onOpenPlan={handleOpenPlan} />
+            ))}
 
           {activeTab === "words" && (
             <WordStudyView
@@ -866,9 +899,18 @@ export default function VesselApp() {
               returnToLibraryNote={returnLibraryNote}
               onReturnToLibraryNote={handleReturnToLibraryNote}
               onDismissReturnLibraryNote={() => setReturnLibraryNote(null)}
-              returnToAdvent={returnAdventDay}
-              onReturnToAdvent={handleReturnToAdvent}
-              onDismissReturnAdvent={() => setReturnAdventDay(null)}
+              returnToPlan={
+                returnPlanDay
+                  ? {
+                      title: returnPlanDay.title,
+                      planTitle:
+                        getPlanDefinition(returnPlanDay.planId)?.title ??
+                        "Reading Plan",
+                    }
+                  : null
+              }
+              onReturnToPlan={handleReturnToPlan}
+              onDismissReturnPlan={() => setReturnPlanDay(null)}
             />
           )}
 

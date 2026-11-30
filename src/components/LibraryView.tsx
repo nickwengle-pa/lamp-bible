@@ -41,6 +41,8 @@ import { plainTextToSafeHtml, sanitizeRichNoteHtml } from "@/lib/rich-text";
 import { linkifyScriptureInHtml } from "@/lib/scripture-links";
 import AskVesselChat from "./AskVesselChat";
 import RichNoteModal from "./RichNoteModal";
+import { isAdventSeason } from "@/lib/advent-data";
+import { useLocalClock } from "@/lib/useLocalClock";
 
 interface LibraryViewProps {
   settings: AppSettings;
@@ -153,6 +155,8 @@ export default function LibraryView({
   onOpenGuide,
 }: LibraryViewProps) {
   const [search, setSearch] = useState("");
+  const localNow = useLocalClock();
+  const showAdventCard = localNow ? isAdventSeason(localNow) : false;
   const [filter, setFilter] = useState<LibrarySection>("all");
   const [seriesFilter, setSeriesFilter] = useState<string>("all");
   const [libraryDrawerOpen, setLibraryDrawerOpen] = useState(false);
@@ -852,7 +856,8 @@ export default function LibraryView({
           </div>
         </button>
 
-        {/* Seasonal Highlight: Interactive Advent Wreath & Walking Path */}
+        {/* Seasonal Highlight: Interactive Advent Wreath & Walking Path (Nov 15 – Jan 6 only) */}
+        {showAdventCard && (
         <button
           type="button"
           onClick={() => onQuickNavigate("advent")}
@@ -894,6 +899,7 @@ export default function LibraryView({
             </span>
           </div>
         </button>
+        )}
 
         {/* Row 2: Asymmetric Middle — Tall Word & Guides (Left) + Stacked Capture Tools (Right) */}
         <div className="grid grid-cols-12 gap-2.5 sm:gap-3 items-stretch">

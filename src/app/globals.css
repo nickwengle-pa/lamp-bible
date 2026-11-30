@@ -316,3 +316,11 @@
   transform-origin: center center;
   animation: advent-halo-breathe 3.4s ease-in-out infinite;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .advent-flame-flicker,
+  .advent-flame-flicker-alt,
+  .advent-halo-pulse {
+    animation: none;
+  }
+}
