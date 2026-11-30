@@ -17,7 +17,7 @@ import {
   X,
   LogOut,
   RefreshCw,
-  Flame,
+  CalendarCheck,
 } from "lucide-react";
 import {
   AppSettings,
@@ -41,8 +41,9 @@ import BibleReaderView from "./BibleReaderView";
 import ScriptureScannerView from "./ScriptureScannerView";
 import WordStudyView from "./WordStudyView";
 import AdventView from "./AdventView";
+import ResilienceView from "./ResilienceView";
 import PlansView from "./PlansView";
-import { getPlanDefinition } from "@/lib/plans/registry";
+import { PLAN_DEFINITIONS, getPlanDefinition } from "@/lib/plans/registry";
 import SettingsModal from "./SettingsModal";
 import OnboardingGuideModal from "./OnboardingGuideModal";
 import AuthScreen from "./AuthScreen";
@@ -68,7 +69,7 @@ const NAV_ITEMS: {
     id: "plans",
     label: "Reading Plans",
     shortLabel: "Plans",
-    icon: Flame,
+    icon: CalendarCheck,
   },
   { id: "words", label: "Word & Guided Study", shortLabel: "Words", icon: Languages },
   { id: "bible", label: "Bible Reader", shortLabel: "Bible", icon: BookOpen },
@@ -483,6 +484,40 @@ export default function VesselApp() {
     setActiveTab("plans");
   };
 
+  /** Menu and tab bar: Reading Plans always lands on the list of every plan. */
+  const goToTab = (tab: ActiveTab) => {
+    if (tab === "library") setSelectedNoteId(null);
+    if (tab === "plans") setOpenPlanId(null);
+    setActiveTab(tab);
+  };
+
+  /** Each plan listed under Reading Plans in the side menu, one tap to open. */
+  const renderPlanLinks = (inDrawer: boolean) => (
+    <div className="ml-6 pl-3 border-l border-[#E6DCCB] dark:border-[#2A2520] space-y-0.5 py-0.5">
+      {Object.values(PLAN_DEFINITIONS).map((plan) => {
+        const active = activeTab === "plans" && openPlanId === plan.id;
+        return (
+          <button
+            key={plan.id}
+            type="button"
+            onClick={() => {
+              handleOpenPlan(plan.id);
+              if (inDrawer) setMobileMenuOpen(false);
+            }}
+            aria-current={active ? "page" : undefined}
+            className={`w-full text-left px-3 ${inDrawer ? "py-2.5" : "py-1.5"} rounded-lg text-[13px] transition ${
+              active
+                ? "font-semibold text-[#1C1917] dark:text-[#FAF7F2] bg-[#EBE3D6] dark:bg-[#25201B]"
+                : "text-[#6B635B] dark:text-[#A89E93] hover:bg-[#EBE3D6] dark:hover:bg-[#25201B]"
+            }`}
+          >
+            {plan.title}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   const handleOpenLibraryNote = (noteId: string) => {
     setReturnLibraryNote(null);
     setReturnPlanDay(null);
@@ -532,12 +567,9 @@ export default function VesselApp() {
               const Icon = item.icon;
               const active = activeTab === item.id;
               return (
+                <React.Fragment key={item.id}>
                 <button
-                  key={item.id}
-                  onClick={() => {
-                    setActiveTab(item.id);
-                    if (item.id === "library") setSelectedNoteId(null);
-                  }}
+                  onClick={() => goToTab(item.id)}
                   className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
                     active
                       ? "bg-[#1C1917] text-[#FAF7F2] dark:bg-[#DFB164] dark:text-[#141210] shadow-sm"
@@ -558,6 +590,8 @@ export default function VesselApp() {
                     </span>
                   )}
                 </button>
+                {item.id === "plans" && renderPlanLinks(false)}
+                </React.Fragment>
               );
             })}
           </nav>
@@ -707,11 +741,10 @@ export default function VesselApp() {
                   const Icon = item.icon;
                   const active = activeTab === item.id;
                   return (
+                    <React.Fragment key={item.id}>
                     <button
-                      key={item.id}
                       onClick={() => {
-                        setActiveTab(item.id);
-                        if (item.id === "library") setSelectedNoteId(null);
+                        goToTab(item.id);
                         setMobileMenuOpen(false);
                       }}
                       className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium transition ${
@@ -723,6 +756,8 @@ export default function VesselApp() {
                       <Icon className="w-4 h-4" />
                       <span>{item.label}</span>
                     </button>
+                    {item.id === "plans" && renderPlanLinks(true)}
+                    </React.Fragment>
                   );
                 })}
               </nav>
@@ -879,6 +914,19 @@ export default function VesselApp() {
                 onUpdateStudyNote={updateNoteRecord}
                 onBackToPlans={() => setOpenPlanId(null)}
               />
+            ) : openPlanId === "resilience-reset" ? (
+              <ResilienceView
+                initialSelectedDayId={selectedPlanDayId}
+                onConsumedInitialDay={() => setSelectedPlanDayId(null)}
+                onOpenScripture={(ref, fromDay) =>
+                  handleOpenScripture(
+                    ref,
+                    undefined,
+                    fromDay ? { planId: "resilience-reset", ...fromDay } : undefined
+                  )
+                }
+                onBackToPlans={() => setOpenPlanId(null)}
+              />
             ) : (
               <PlansView onOpenPlan={handleOpenPlan} />
             ))}
@@ -957,20 +1005,17 @@ export default function VesselApp() {
         </div>
       </main>
 
-      {/* Mobile Bottom Tab Bar — 4 spacious core tabs (YouTube & Scan live cleanly in the Hamburger Menu) */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#FDFCFA]/95 dark:bg-[#191613]/95 backdrop-blur-md border-t border-[#E6DCCB] dark:border-[#2A2520] px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] grid grid-cols-4">
+      {/* Mobile Bottom Tab Bar — 5 core tabs (YouTube & Scan live in the Hamburger Menu) */}
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#FDFCFA]/95 dark:bg-[#191613]/95 backdrop-blur-md border-t border-[#E6DCCB] dark:border-[#2A2520] px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] grid grid-cols-5">
         {NAV_ITEMS.filter((i) =>
-          ["library", "bible", "words", "record"].includes(i.id)
+          ["library", "plans", "bible", "words", "record"].includes(i.id)
         ).map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
           return (
             <button
               key={item.id}
-              onClick={() => {
-                setActiveTab(item.id);
-                if (item.id === "library") setSelectedNoteId(null);
-              }}
+              onClick={() => goToTab(item.id)}
               className={`flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[11px] font-medium transition ${
                 active
                   ? "text-[#9A6B24] dark:text-[#DFB164]"

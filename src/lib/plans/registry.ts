@@ -3,6 +3,11 @@ import {
   ADVENT_CANDLE_IDS,
   resolveActiveAdventYear,
 } from "@/lib/advent-data";
+import {
+  RESILIENCE_DAY_IDS,
+  RESILIENCE_MARKER_IDS,
+  cleanResilienceField,
+} from "@/lib/resilience-data";
 import { PlanDefinition } from "./types";
 
 function yearInstance(raw: string | null | undefined): string | null {
@@ -24,8 +29,25 @@ export const ADVENT_PLAN: PlanDefinition = {
   storageKey: (userId, instance) => `lamp_u_${userId}_advent_${instance}_v1`,
 };
 
+/**
+ * Self-paced: each person has one run, which starts when they press Start Day 1
+ * (saved as the "start" field) and is cleared by Restart.
+ */
+export const RESILIENCE_PLAN: PlanDefinition = {
+  id: "resilience-reset",
+  title: "Resilience Reset",
+  description:
+    "31 days of a Psalm and a Proverb, with prayer, thanks, and a daily challenge.",
+  dayIds: RESILIENCE_DAY_IDS,
+  markerIds: RESILIENCE_MARKER_IDS,
+  normalizeInstance: (raw) => (raw === "main" ? "main" : null),
+  defaultInstance: () => "main",
+  cleanField: cleanResilienceField,
+};
+
 export const PLAN_DEFINITIONS: Record<string, PlanDefinition> = {
   [ADVENT_PLAN.id]: ADVENT_PLAN,
+  [RESILIENCE_PLAN.id]: RESILIENCE_PLAN,
 };
 
 export function getPlanDefinition(planId: string): PlanDefinition | null {

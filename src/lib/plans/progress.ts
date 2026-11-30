@@ -1,4 +1,5 @@
 import {
+  MAX_FIELD_CHARS,
   MAX_REFLECTION_CHARS,
   PlanDefinition,
   PlanProgress,
@@ -13,8 +14,24 @@ export function emptyPlanProgress(planId: string, instance: string): PlanProgres
     reflections: {},
     markers: [],
     libraryNotes: {},
+    fields: {},
     updatedAt: "",
   };
+}
+
+function cleanFieldValue(def: PlanDefinition, key: string, value: unknown): string | null {
+  if (!def.cleanField || typeof value !== "string" || key.length > 64) return null;
+  return def.cleanField(key, value.trim().slice(0, MAX_FIELD_CHARS));
+}
+
+function fieldRecord(value: unknown, def: PlanDefinition): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!value || typeof value !== "object") return out;
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    const clean = cleanFieldValue(def, k, v);
+    if (clean) out[k] = clean;
+  }
+  return out;
 }
 
 function stringRecord(value: unknown, allowedKeys: Set<string>): Record<string, string> {
@@ -65,6 +82,7 @@ export function normalizePlanProgress(
     ),
     reflections: stringRecord(r.reflections, dayIds),
     libraryNotes: stringRecord(r.libraryNotes, dayIds),
+    fields: fieldRecord(r.fields, def),
     updatedAt: typeof r.updatedAt === "string" ? r.updatedAt : "",
   };
 }
@@ -107,6 +125,16 @@ export function sanitizePlanOps(raw: unknown, def: PlanDefinition): PlanProgress
           out.push({ op: "setLibraryNote", dayId: o.dayId, noteId: o.noteId as string | null });
         }
         break;
+      case "setField": {
+        if (typeof o.key !== "string" || typeof o.value !== "string") break;
+        // An empty value clears the field; the plan's check still has to know the key.
+        const value = cleanFieldValue(def, o.key, o.value);
+        if (value !== null) out.push({ op: "setField", key: o.key, value });
+        break;
+      }
+      case "resetAll":
+        out.push({ op: "resetAll" });
+        break;
     }
   }
   return out;
@@ -117,8 +145,9 @@ export function applyPlanOps(progress: PlanProgress, ops: PlanProgressOp[]): Pla
   if (ops.length === 0) return progress;
   const completed = new Set(progress.completedDays);
   const markers = new Set(progress.markers);
-  const reflections = { ...progress.reflections };
-  const libraryNotes = { ...progress.libraryNotes };
+  let reflections = { ...progress.reflections };
+  let libraryNotes = { ...progress.libraryNotes };
+  let fields = { ...(progress.fields || {}) };
   for (const op of ops) {
     switch (op.op) {
       case "setDayComplete":
@@ -139,6 +168,17 @@ export function applyPlanOps(progress: PlanProgress, ops: PlanProgressOp[]): Pla
         if (op.noteId) libraryNotes[op.dayId] = op.noteId;
         else delete libraryNotes[op.dayId];
         break;
+      case "setField":
+        if (op.value) fields[op.key] = op.value;
+        else delete fields[op.key];
+        break;
+      case "resetAll":
+        completed.clear();
+        markers.clear();
+        reflections = {};
+        libraryNotes = {};
+        fields = {};
+        break;
     }
   }
   return {
@@ -147,5 +187,6 @@ export function applyPlanOps(progress: PlanProgress, ops: PlanProgressOp[]): Pla
     markers: Array.from(markers),
     reflections,
     libraryNotes,
+    fields,
   };
 }

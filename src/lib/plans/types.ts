@@ -14,6 +14,11 @@ export interface PlanProgress {
   markers: string[];
   /** dayId -> id of the Study Library note saved from that day, so re-saving updates it. */
   libraryNotes: Record<string, string>;
+  /**
+   * Plan-specific short text values (Resilience Reset: start date, who you
+   * prayed for, what you're thankful for, which challenge you picked).
+   */
+  fields: Record<string, string>;
   updatedAt: string;
 }
 
@@ -21,7 +26,10 @@ export type PlanProgressOp =
   | { op: "setDayComplete"; dayId: string; completed: boolean }
   | { op: "setMarker"; markerId: string; on: boolean }
   | { op: "setReflection"; dayId: string; text: string }
-  | { op: "setLibraryNote"; dayId: string; noteId: string | null };
+  | { op: "setLibraryNote"; dayId: string; noteId: string | null }
+  | { op: "setField"; key: string; value: string }
+  /** Clears this run of the plan back to empty (Restart from Day 1). */
+  | { op: "resetAll" };
 
 export interface PlanDefinition {
   id: string;
@@ -39,7 +47,13 @@ export interface PlanDefinition {
    * Optional KV key override. Advent keeps its original key so no saved data moves.
    */
   storageKey?: (userId: string, instance: string) => string;
+  /**
+   * Checks one `fields` entry (already trimmed). Returns the value to store,
+   * "" to clear a known key, or null to reject it. Plans without this accept no fields.
+   */
+  cleanField?: (key: string, value: string) => string | null;
 }
 
 export const MAX_REFLECTION_CHARS = 4000;
 export const MAX_OPS_PER_REQUEST = 50;
+export const MAX_FIELD_CHARS = 200;

@@ -1,14 +1,20 @@
 "use client";
 
 import React, { useMemo } from "react";
-import { ChevronRight, Flame } from "lucide-react";
+import { ChevronRight, Flame, Mountain } from "lucide-react";
 import {
   buildAdventSchedule,
   isAdventSeason,
   resolveActiveAdventYear,
 } from "@/lib/advent-data";
-import { PLAN_DEFINITIONS } from "@/lib/plans/registry";
+import { PLAN_DEFINITIONS, RESILIENCE_PLAN } from "@/lib/plans/registry";
+import { usePlanProgress } from "@/lib/plans/usePlanProgress";
 import { useLocalClock } from "@/lib/useLocalClock";
+import {
+  RESILIENCE_LENGTH,
+  RESILIENCE_START_FIELD,
+  resiliencePlanDayRaw,
+} from "@/lib/resilience-data";
 
 interface PlansViewProps {
   onOpenPlan: (planId: string) => void;
@@ -37,6 +43,17 @@ export default function PlansView({ onOpenPlan }: PlansViewProps) {
     };
   }, [now]);
 
+  const resilience = usePlanProgress(RESILIENCE_PLAN.id, "main");
+  const resilienceStatus = useMemo(() => {
+    if (resilience.status !== "ready" || !now) return `${RESILIENCE_LENGTH} days · start any day`;
+    const p = resilience.progress;
+    const raw = resiliencePlanDayRaw(p.fields[RESILIENCE_START_FIELD], now);
+    const done = p.completedDays.length;
+    if (raw === null) return `${RESILIENCE_LENGTH} days · start any day`;
+    if (raw > RESILIENCE_LENGTH) return `Finished · ${done} of ${RESILIENCE_LENGTH} days complete`;
+    return `Day ${raw} of ${RESILIENCE_LENGTH} today · ${done} complete`;
+  }, [resilience.status, resilience.progress, now]);
+
   const plans = Object.values(PLAN_DEFINITIONS);
 
   return (
@@ -61,12 +78,22 @@ export default function PlansView({ onOpenPlan }: PlansViewProps) {
               <button
                 type="button"
                 onClick={() => onOpenPlan(plan.id)}
-                className="w-full text-left rounded-2xl p-4 bg-gradient-to-r from-[#1A1326] via-[#2A1B33] to-[#2B1D12] border border-[#C4B5FD]/35 hover:border-[#F2CA7E]/70 text-[#FAF7F2] shadow-sm hover:shadow-md active:scale-[0.99] transition flex items-center justify-between gap-3"
+                className={`w-full text-left rounded-2xl p-4 shadow-sm hover:shadow-md active:scale-[0.99] transition flex items-center justify-between gap-3 ${
+                  isAdvent
+                    ? "bg-gradient-to-r from-[#1A1326] via-[#2A1B33] to-[#2B1D12] border border-[#C4B5FD]/35 hover:border-[#F2CA7E]/70 text-[#FAF7F2]"
+                    : "bg-[#FDFCFA] dark:bg-[#1D1A17] border border-[#E6DCCB] dark:border-[#2C2620] hover:border-[#B88435]/60 text-[#1C1917] dark:text-[#FAF7F2]"
+                }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="h-11 w-11 rounded-xl bg-white/10 border border-[#F7D58A]/35 text-[#FDE68A] flex items-center justify-center shrink-0">
-                    <Flame className="w-5 h-5 fill-[#F59E0B] text-[#FDE68A]" />
-                  </div>
+                  {isAdvent ? (
+                    <div className="h-11 w-11 rounded-xl bg-white/10 border border-[#F7D58A]/35 text-[#FDE68A] flex items-center justify-center shrink-0">
+                      <Flame className="w-5 h-5 fill-[#F59E0B] text-[#FDE68A]" />
+                    </div>
+                  ) : (
+                    <div className="h-11 w-11 rounded-xl bg-[#EFE7D8] dark:bg-[#2A241E] text-[#9A6B24] dark:text-[#DFB164] flex items-center justify-center shrink-0">
+                      <Mountain className="w-5 h-5" />
+                    </div>
+                  )}
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-serif text-base sm:text-lg font-semibold">
@@ -78,9 +105,14 @@ export default function PlansView({ onOpenPlan }: PlansViewProps) {
                         </span>
                       )}
                     </div>
-                    <p className="text-xs sm:text-sm text-[#DFD5EB]/85 mt-0.5">
+                    <p className={`text-xs sm:text-sm mt-0.5 ${isAdvent ? "text-[#DFD5EB]/85" : "text-[#6B635B] dark:text-[#B5ABA0]"}`}>
                       {plan.description}
                     </p>
+                    {plan.id === RESILIENCE_PLAN.id && (
+                      <p className="text-[11px] sm:text-xs text-[#9A6B24] dark:text-[#DFB164] mt-1">
+                        {resilienceStatus}
+                      </p>
+                    )}
                     {isAdvent && adventInfo && (
                       <p className="text-[11px] sm:text-xs text-[#F2CA7E] mt-1">
                         Advent {adventInfo.year} · {adventInfo.range} · {adventInfo.status}
@@ -88,7 +120,7 @@ export default function PlansView({ onOpenPlan }: PlansViewProps) {
                     )}
                   </div>
                 </div>
-                <ChevronRight className="w-5 h-5 text-[#FDE68A] shrink-0" />
+                <ChevronRight className={`w-5 h-5 shrink-0 ${isAdvent ? "text-[#FDE68A]" : "text-[#9A6B24] dark:text-[#DFB164]"}`} />
               </button>
             </li>
           );
