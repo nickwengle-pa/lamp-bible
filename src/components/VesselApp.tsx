@@ -135,6 +135,14 @@ export default function VesselApp() {
   // Reading plans: which plan is open (null = the Plans hub), and the plan day
   // the user jumped to the Bible Reader from, so they can return in 1 tap
   const [openPlanId, setOpenPlanId] = useState<string | null>(null);
+
+  // Brief error notice for saves that did not go through (instead of failing silently)
+  const [saveNotice, setSaveNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (!saveNotice) return;
+    const t = setTimeout(() => setSaveNotice(null), 7000);
+    return () => clearTimeout(t);
+  }, [saveNotice]);
   const [returnPlanDay, setReturnPlanDay] = useState<{
     planId: string;
     dayId: string;
@@ -330,19 +338,22 @@ export default function VesselApp() {
   const handleSaveManualNote = async (
     payload: Partial<StudyNote>
   ): Promise<StudyNote | null> => {
-    const res = await fetch("/api/notes", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { note?: StudyNote };
-    if (data.note) {
+    try {
+      const res = await fetch("/api/notes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      const data = (await res.json()) as { note?: StudyNote };
+      if (!data.note) throw new Error("empty");
       const created = data.note;
       setNotes((prev) => [created, ...prev]);
       return created;
+    } catch {
+      setSaveNotice("Your note didn't save. Check your connection and try again.");
+      return null;
     }
-    return null;
   };
 
   const updateNoteRecord = async (
@@ -367,15 +378,21 @@ export default function VesselApp() {
   };
 
   const handleUpdateNote = async (id: string, updates: Partial<StudyNote>) => {
-    await updateNoteRecord(id, updates);
+    const updated = await updateNoteRecord(id, updates);
+    if (!updated) {
+      setSaveNotice("Your changes to this note didn't save. Please try again.");
+    }
   };
 
   const handleDeleteNote = async (id: string) => {
-    const res = await fetch(`/api/notes/${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch(`/api/notes/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) throw new Error(String(res.status));
       setNotes((prev) => prev.filter((n) => n.id !== id));
+    } catch {
+      setSaveNotice("That note couldn't be deleted. Please try again.");
     }
   };
 
@@ -387,29 +404,36 @@ export default function VesselApp() {
     note?: string,
     noteHtml?: string
   ) => {
-    const res = await fetch("/api/highlights", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ book, chapter, verse, color, note, noteHtml }),
-    });
-    if (res.ok) {
-      const data = (await res.json()) as {
-        highlights?: Record<string, VerseHighlight>;
-      };
-      if (data.highlights) setHighlights(data.highlights);
+    try {
+      const res = await fetch("/api/highlights", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ book, chapter, verse, color, note, noteHtml }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      const data = (await res.json()) as { highlight?: VerseHighlight };
+      // Merge just the saved record; a fresh server list could be up to a minute stale.
+      const saved = data.highlight;
+      if (saved) setHighlights((prev) => ({ ...prev, [saved.key]: saved }));
+    } catch {
+      setSaveNotice("Your highlight didn't save. Please try again.");
     }
   };
 
   const handleDeleteHighlight = async (key: string) => {
-    const res = await fetch(
-      `/api/highlights?key=${encodeURIComponent(key)}`,
-      { method: "DELETE" }
-    );
-    if (res.ok) {
-      const data = (await res.json()) as {
-        highlights?: Record<string, VerseHighlight>;
-      };
-      if (data.highlights) setHighlights(data.highlights);
+    try {
+      const res = await fetch(
+        `/api/highlights?key=${encodeURIComponent(key)}`,
+        { method: "DELETE" }
+      );
+      if (!res.ok) throw new Error(String(res.status));
+      setHighlights((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    } catch {
+      setSaveNotice("That highlight couldn't be removed. Please try again.");
     }
   };
 
@@ -975,6 +999,25 @@ export default function VesselApp() {
         onSignOut={handleSignOut}
         serverConfig={serverConfig}
       />
+
+      {saveNotice && (
+        <div
+          role="alert"
+          className="fixed left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 top-3 z-[70] flex justify-center"
+        >
+          <div className="max-w-md w-full sm:w-auto rounded-2xl bg-[#7F1D1D] text-white text-sm shadow-2xl px-4 py-2.5 flex items-center gap-3">
+            <span className="flex-1">{saveNotice}</span>
+            <button
+              type="button"
+              onClick={() => setSaveNotice(null)}
+              aria-label="Dismiss"
+              className="p-1 rounded-lg hover:bg-white/15"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Interactive First-Login & Settings Beginner's Guide */}
       <OnboardingGuideModal
