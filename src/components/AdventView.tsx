@@ -17,7 +17,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
-  Star,
   Bookmark,
   X,
   ArrowRight,
@@ -49,24 +48,29 @@ interface AdventViewProps {
   onSaveStudyNote: (note: Partial<StudyNote>) => Promise<StudyNote | null>;
 }
 
+/**
+ * Exact coordinates mapped onto our 460x296 sanctuary SVG where
+ * /advent-wreath.jpg sits at x=0, y=40, width=460, height=256
+ * (measured evergreen ring bounds: X 20.4%..79.6%, Y 19.2%..82.6%).
+ */
 const WREATH_CANDLE_SLOTS: Record<
   AdventCandleId,
   { cx: number; baseY: number; width: number; height: number; shortTag: string }
 > = {
-  hope: { cx: 92, baseY: 188, width: 26, height: 74, shortTag: "1 · Hope" },
-  peace: { cx: 328, baseY: 188, width: 26, height: 74, shortTag: "2 · Peace" },
+  hope: { cx: 134, baseY: 156, width: 25, height: 74, shortTag: "1 · Hope" },
+  peace: { cx: 326, baseY: 156, width: 25, height: 74, shortTag: "2 · Peace" },
   christ: {
-    cx: 210,
-    baseY: 199,
-    width: 34,
-    height: 96,
+    cx: 230,
+    baseY: 180,
+    width: 33,
+    height: 94,
     shortTag: "★ Christ",
   },
-  joy: { cx: 144, baseY: 216, width: 26, height: 70, shortTag: "3 · Joy" },
-  love: { cx: 276, baseY: 216, width: 26, height: 70, shortTag: "4 · Love" },
+  joy: { cx: 164, baseY: 204, width: 25, height: 68, shortTag: "3 · Joy" },
+  love: { cx: 296, baseY: 204, width: 25, height: 68, shortTag: "4 · Love" },
 };
 
-// Back-to-front painter's order for natural 3D depth on the evergreen wreath
+// Back-to-front painter's order for natural 3D depth on the realistic evergreen wreath
 const WREATH_PAINT_ORDER: AdventCandleId[] = [
   "hope",
   "peace",
@@ -75,17 +79,188 @@ const WREATH_PAINT_ORDER: AdventCandleId[] = [
   "love",
 ];
 
-const PATH_VIEW_WIDTH = 380;
-const WEEKDAY_CURVE_X = [190, 266, 288, 216, 118, 92, 152];
+// Gentle left-side S-curve lane offsets (in px) for the 36px numbered circles
+const FOOTSTEP_LANE_OFFSETS = [8, 28, 44, 26, 6, 24, 38];
 
-interface PathNodeLayout {
-  day: ScheduledAdventDay;
-  x: number;
-  y: number;
-  gateAbove?: {
-    candle: AdventCandleMeta;
-    y: number;
+const WEEK_LABELS: Record<AdventCandleId, { kicker: string; heading: string }> =
+  {
+    hope: { kicker: "WEEK ONE", heading: "Hope" },
+    peace: { kicker: "WEEK TWO", heading: "Peace" },
+    joy: { kicker: "WEEK THREE", heading: "Joy" },
+    love: { kicker: "WEEK FOUR", heading: "Love" },
+    christ: { kicker: "DECEMBER 25", heading: "Christ the Light" },
   };
+
+function buildFlameKeyframes(cx: number, topY: number, h: number): string {
+  const bY = topY - 5;
+  const frames = [
+    // 1. Balanced upright
+    { tipX: 0, tipY: -h, rBelly: 8.6, lBelly: -8.6, midY: -h * 0.56 },
+    // 2. Draft right + taller stretch
+    { tipX: 3.8, tipY: -(h + 5.2), rBelly: 9.8, lBelly: -6.8, midY: -h * 0.62 },
+    // 3. Dip lower + slight left lean
+    { tipX: -2.6, tipY: -(h - 3.8), rBelly: 7.4, lBelly: -9.2, midY: -h * 0.5 },
+    // 4. Tall narrow upward tongue
+    { tipX: 1.6, tipY: -(h + 6.0), rBelly: 7.2, lBelly: -7.5, midY: -h * 0.64 },
+    // 5. Draft left sway
+    { tipX: -4.1, tipY: -(h + 2.4), rBelly: 6.8, lBelly: -9.9, midY: -h * 0.58 },
+    // 6. Settling flicker right
+    { tipX: 2.2, tipY: -(h - 2.2), rBelly: 8.9, lBelly: -7.8, midY: -h * 0.53 },
+  ];
+
+  const closed = [...frames, frames[0]];
+  return closed
+    .map(
+      (f) =>
+        `M ${cx + f.tipX} ${topY + f.tipY} C ${cx + f.rBelly} ${
+          topY + f.midY
+        }, ${cx + f.rBelly * 0.9} ${topY - 6.5}, ${cx} ${bY} C ${
+          cx + f.lBelly * 0.9
+        } ${topY - 6.5}, ${cx + f.lBelly} ${topY + f.midY}, ${cx + f.tipX} ${
+          topY + f.tipY
+        } Z`
+    )
+    .join(" ; ");
+}
+
+function LiveCandleFlame({
+  cx,
+  topY,
+  isChrist,
+  seed,
+}: {
+  cx: number;
+  topY: number;
+  isChrist: boolean;
+  seed: number;
+}) {
+  const outerH = isChrist ? 35 : 29;
+  const innerH = isChrist ? 25 : 21;
+  const outerValues = useMemo(
+    () => buildFlameKeyframes(cx, topY, outerH),
+    [cx, topY, outerH]
+  );
+  const innerValues = useMemo(
+    () => buildFlameKeyframes(cx, topY - 1, innerH),
+    [cx, topY, innerH]
+  );
+
+  const outerDur = `${(0.82 + seed * 0.13).toFixed(2)}s`;
+  const innerDur = `${(0.54 + seed * 0.09).toFixed(2)}s`;
+  const coreDur = `${(0.38 + seed * 0.07).toFixed(2)}s`;
+  const haloDur = `${(1.18 + seed * 0.19).toFixed(2)}s`;
+
+  return (
+    <g>
+      {/* Breathing Warm Candlelight Halo */}
+      <circle
+        cx={cx}
+        cy={topY - 19}
+        r={isChrist ? 46 : 38}
+        fill="url(#candle-halo)"
+      >
+        <animate
+          attributeName="r"
+          values={isChrist ? "42;51;44;53;42" : "34;42;36;44;34"}
+          dur={haloDur}
+          repeatCount="indefinite"
+        />
+        <animate
+          attributeName="opacity"
+          values="0.62;0.96;0.70;1;0.62"
+          dur={outerDur}
+          repeatCount="indefinite"
+        />
+      </circle>
+
+      {/* Outer Dancing Amber-Gold Flame */}
+      <path d={outerValues.split(" ; ")[0]} fill="url(#outer-flame-grad)">
+        <animate
+          attributeName="d"
+          values={outerValues}
+          dur={outerDur}
+          repeatCount="indefinite"
+        />
+      </path>
+
+      {/* Inner Bright Golden Flame Tongue */}
+      <path d={innerValues.split(" ; ")[0]} fill="#FDE68A" opacity="0.95">
+        <animate
+          attributeName="d"
+          values={innerValues}
+          dur={innerDur}
+          repeatCount="indefinite"
+        />
+      </path>
+
+      {/* Shimmering White-Hot Core */}
+      <ellipse cx={cx} cy={topY - 10.5} rx="2.7" ry="5" fill="#FFFDF5">
+        <animate
+          attributeName="ry"
+          values="4.2;5.8;3.9;5.5;4.2"
+          dur={coreDur}
+          repeatCount="indefinite"
+        />
+        <animate
+          attributeName="rx"
+          values="2.4;3.0;2.2;2.9;2.4"
+          dur={coreDur}
+          repeatCount="indefinite"
+        />
+      </ellipse>
+
+      {/* Glowing Wick Ember */}
+      <circle cx={cx} cy={topY - 6.5} r="1.5" fill="#EA580C" />
+    </g>
+  );
+}
+
+/**
+ * Tiny pair of illustrated footsteps (left stride + right stride)
+ * oriented downward along the walking trail between consecutive days.
+ */
+function TrailFootprints({
+  dx,
+  lit,
+}: {
+  dx: number;
+  lit: boolean;
+}) {
+  // With toes drawn pointing straight down (+Y), negative CSS rotation turns toward bottom-right (+X)
+  const angleDeg = Math.round(-Math.atan2(dx, 76) * (180 / Math.PI) * 0.72);
+  const color = lit ? "#DFB164" : "#A6947A";
+
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      style={{ transform: `rotate(${angleDeg}deg)` }}
+      className="w-[18px] h-[18px] overflow-visible"
+      aria-hidden="true"
+    >
+      {/* Left foot: heel + forefoot */}
+      <g fill={color} opacity={lit ? 0.95 : 0.72}>
+        <ellipse cx="8.6" cy="5.6" rx="1.65" ry="1.45" />
+        <ellipse
+          cx="8.3"
+          cy="10.0"
+          rx="2.15"
+          ry="2.85"
+          transform="rotate(-5 8.3 10)"
+        />
+      </g>
+      {/* Right foot: heel + forefoot half a pace ahead */}
+      <g fill={color} opacity={lit ? 0.95 : 0.72}>
+        <ellipse cx="15.4" cy="12.2" rx="1.65" ry="1.45" />
+        <ellipse
+          cx="15.7"
+          cy="16.6"
+          rx="2.15"
+          ry="2.85"
+          transform="rotate(5 15.7 16.6)"
+        />
+      </g>
+    </svg>
+  );
 }
 
 export default function AdventView({
@@ -147,7 +322,7 @@ export default function AdventView({
   const [savedToLibrary, setSavedToLibrary] = useState(false);
 
   const stepRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const devotionalCardRef = useRef<HTMLDivElement | null>(null);
+  const weekSectionRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const didAutoSelectRef = useRef(false);
 
   // Load synced per-user Advent progress from Cloudflare KV
@@ -282,13 +457,10 @@ export default function AdventView({
   const handleWreathCandleClick = (candleId: AdventCandleId) => {
     const isLit = litSet.has(candleId);
     if (!isLit) {
-      // Tactile 1-tap candle lighting!
       handleToggleCandle(candleId, true);
     } else if (focusedCandleId === candleId) {
-      // Tapping an already-focused lit candle toggles it off
       handleToggleCandle(candleId, false);
     } else {
-      // First tap on an already-lit candle focuses its liturgy & prayer
       setFocusedCandleId(candleId);
     }
   };
@@ -299,7 +471,6 @@ export default function AdventView({
       ? progress.completedDays.filter((id) => id !== day.id)
       : Array.from(new Set([...progress.completedDays, day.id]));
 
-    // When completing a Sunday / Christmas candle-lighting day, also light its wreath candle!
     let nextCandles = progress.litCandles;
     if (!isDone && day.isCandleLightingDay && !litSet.has(day.candleId)) {
       nextCandles = Array.from(new Set([...progress.litCandles, day.candleId]));
@@ -350,7 +521,7 @@ export default function AdventView({
         });
       }
       const saved = await onSaveStudyNote({
-        title: `Advent Day ${selectedDay.dayNumber}: ${selectedDay.title}`,
+        title: `Advent · ${selectedDay.title}`,
         sourceType: "verse",
         series: `Advent ${activeYear}`,
         tags: [
@@ -442,65 +613,39 @@ export default function AdventView({
     [schedule]
   );
 
-  // Build exact Winding S-Curve Stepping-Stone Path layout
-  const pathLayout = useMemo(() => {
-    const nodes: PathNodeLayout[] = [];
-    let currentY = 86;
-    let weekStepCounter = 0;
+  // Up-next step (Today if in Advent and uncompleted, else first uncompleted day)
+  const upNextDayId = useMemo(() => {
+    if (todayStep && !completedSet.has(todayStep.id)) return todayStep.id;
+    const firstUncompleted = schedule.find((d) => !completedSet.has(d.id));
+    return firstUncompleted?.id || null;
+  }, [todayStep, schedule, completedSet]);
 
-    for (let i = 0; i < schedule.length; i++) {
-      const day = schedule[i];
-      let gateAbove: PathNodeLayout["gateAbove"] | undefined;
+  // Group days cleanly into the 5 Advent sections (Hope, Peace, Joy, Love, Christmas)
+  const weekGroups = useMemo(() => {
+    const groups: {
+      candle: AdventCandleMeta;
+      days: { day: ScheduledAdventDay; laneX: number }[];
+    }[] = [];
 
-      if (day.isCandleLightingDay) {
-        weekStepCounter = 0;
-        if (i > 0) {
-          currentY += 74;
-        }
-        const candle = candleById.get(day.candleId);
-        if (candle) {
-          gateAbove = {
-            candle,
-            y: currentY - 56,
-          };
-        }
-      }
-
-      let x = WEEKDAY_CURVE_X[weekStepCounter % WEEKDAY_CURVE_X.length];
-      if (day.isCandleLightingDay || day.isChristmasDay) {
-        x = 190;
-      } else if (day.isChristmasEve) {
-        x = 134;
-      }
-
-      nodes.push({
-        day,
-        x,
-        y: currentY,
-        gateAbove,
+    for (const candle of ADVENT_CANDLES) {
+      const matching = schedule.filter((d) => d.candleId === candle.id);
+      if (matching.length === 0) continue;
+      groups.push({
+        candle,
+        days: matching.map((day, idx) => ({
+          day,
+          laneX: FOOTSTEP_LANE_OFFSETS[idx % FOOTSTEP_LANE_OFFSETS.length],
+        })),
       });
-
-      weekStepCounter += 1;
-      currentY += 110;
     }
-
-    return {
-      nodes,
-      totalHeight: currentY + 34,
-    };
-  }, [schedule, candleById]);
+    return groups;
+  }, [schedule]);
 
   const focusedCandle =
     candleById.get(focusedCandleId) || ADVENT_CANDLES[0];
   const focusedCandleIsLit = litSet.has(focusedCandle.id);
   const litCount = progress.litCandles.length;
-  const completedCount = schedule.filter((d) => completedSet.has(d.id)).length;
-  const pctComplete =
-    schedule.length > 0
-      ? Math.round((completedCount / schedule.length) * 100)
-      : 0;
 
-  // Reusable Devotional Study Panel content (rendered in sticky right column on Desktop & slide-up sheet + card on Mobile)
   const renderDevotionalBody = (inMobileSheet = false) => {
     if (!selectedDay) return null;
     const dayCandle = candleById.get(selectedDay.candleId) || ADVENT_CANDLES[0];
@@ -514,19 +659,18 @@ export default function AdventView({
 
     return (
       <div className="space-y-4">
-        {/* Top Day Navigation & Candle Badge */}
+        {/* Top Day Navigation & Candle Theme Kicker (No countdown numbers) */}
         <div className="flex items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             <span
               style={{ backgroundColor: dayCandle.badgeColor }}
               className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider text-white shadow-sm"
             >
               {dayCandle.id === "christ"
-                ? "Christ Candle"
-                : `Week ${dayCandle.weekNumber} · ${dayCandle.theme}`}
+                ? "Christmas"
+                : `${dayCandle.theme}`}
             </span>
-            <span className="text-xs font-semibold text-[#6B635B] dark:text-[#B5ABA0]">
-              Day {selectedDay.dayNumber} of {schedule.length} ·{" "}
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#6B635B] dark:text-[#B5ABA0]">
               {selectedDay.dateLabel}
             </span>
             {selectedDay.isToday && (
@@ -541,7 +685,7 @@ export default function AdventView({
               type="button"
               disabled={!prevDay}
               onClick={() => prevDay && handleSelectStep(prevDay)}
-              aria-label="Previous Advent day"
+              aria-label="Previous Advent reading"
               className="p-1.5 rounded-lg border border-[#E6DCCB] dark:border-[#332C25] text-[#574F47] dark:text-[#C8BEB2] disabled:opacity-35 hover:bg-[#F5EFE4] dark:hover:bg-[#26211C] transition"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -550,7 +694,7 @@ export default function AdventView({
               type="button"
               disabled={!nextDay}
               onClick={() => nextDay && handleSelectStep(nextDay)}
-              aria-label="Next Advent day"
+              aria-label="Next Advent reading"
               className="p-1.5 rounded-lg border border-[#E6DCCB] dark:border-[#332C25] text-[#574F47] dark:text-[#C8BEB2] disabled:opacity-35 hover:bg-[#F5EFE4] dark:hover:bg-[#26211C] transition"
             >
               <ChevronRight className="w-4 h-4" />
@@ -575,16 +719,13 @@ export default function AdventView({
           </h3>
         </div>
 
-        {/* Special Candle-Lighting Sunday / Christmas Banner */}
+        {/* Sunday / Christmas Wreath Candle Callout */}
         {selectedDay.isCandleLightingDay && (
           <div className="rounded-2xl p-3.5 bg-gradient-to-br from-[#231A12] via-[#2F2114] to-[#1D150F] border border-[#DFB164]/45 text-[#FAF7F2] shadow-sm">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#F2CA7E] flex items-center gap-1.5">
-                  <Flame className="w-3.5 h-3.5 fill-[#F59E0B] text-[#FDE68A]" />
-                  <span>
-                    {dayCandle.traditionalName} · Candle Lighting
-                  </span>
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#F2CA7E]">
+                  {dayCandle.traditionalName} · Wreath Ceremony
                 </p>
                 <p className="text-xs text-[#EDE2CE] mt-1 leading-relaxed">
                   {dayCandle.liturgyCall}
@@ -606,15 +747,15 @@ export default function AdventView({
           </div>
         )}
 
-        {/* Primary Scripture Passage + 1-Tap Open in Bible Reader */}
-        <div className="rounded-2xl p-4 bg-gradient-to-br from-[#FBF6EC] to-[#F3E7D0] dark:from-[#231D16] dark:to-[#1B1611] border border-[#E4D1B0] dark:border-[#3D3122]">
+        {/* Warm Parchment Scripture Card + 1-Tap Open in Bible Reader */}
+        <div className="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-[#F8F1E3] to-[#EFE3CB] dark:from-[#241E17] dark:to-[#1B1611] border border-[#DFCCA8] dark:border-[#3D3122]">
           <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#8C5E1A] dark:text-[#DFB164]">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#7A541E] dark:text-[#DFB164]">
               <BookOpen className="w-3.5 h-3.5" />
-              <span>Today&apos;s Scripture · {selectedDay.scriptureRef}</span>
+              <span>Scripture · {selectedDay.scriptureRef}</span>
             </span>
           </div>
-          <blockquote className="font-serif italic text-sm sm:text-[15px] leading-relaxed text-[#26211C] dark:text-[#F3ECE0] border-l-2 border-[#C8933F] pl-3 my-2">
+          <blockquote className="font-serif italic text-[15px] sm:text-base leading-relaxed text-[#26211C] dark:text-[#F3ECE0] border-l-2 border-[#C8933F] pl-3.5 my-2">
             &ldquo;{selectedDay.keyVerseText}&rdquo;
           </blockquote>
           <button
@@ -623,10 +764,10 @@ export default function AdventView({
               setMobileSheetOpen(false);
               onOpenScripture(selectedDay.scriptureRef, {
                 dayId: selectedDay.id,
-                title: `Day ${selectedDay.dayNumber}: ${selectedDay.title}`,
+                title: selectedDay.title,
               });
             }}
-            className="mt-2.5 w-full sm:w-auto px-3.5 py-2 rounded-xl bg-[#9A6B24] hover:bg-[#7E561B] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.99] transition"
+            className="mt-3 w-full sm:w-auto px-3.5 py-2 rounded-xl bg-[#9A6B24] hover:bg-[#7E561B] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.99] transition"
           >
             <BookOpen className="w-3.5 h-3.5" />
             <span>Read {selectedDay.scriptureRef} in Bible Reader</span>
@@ -637,7 +778,7 @@ export default function AdventView({
         {/* Devotional Reflection */}
         <div className="space-y-2">
           <h4 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#8C7A65] dark:text-[#A89B8C]">
-            Devotional Reflection
+            Reflection
           </h4>
           <p className="text-sm sm:text-[15px] leading-relaxed text-[#2E2924] dark:text-[#E7DFD3]">
             {selectedDay.reflection}
@@ -689,12 +830,11 @@ export default function AdventView({
           </p>
         </div>
 
-        {/* Candlelight Prayer & Today's Walk Step */}
+        {/* Prayer & Today's Walk Step */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="rounded-2xl p-3.5 bg-[#FAF7F2] dark:bg-[#161310] border border-[#E6DCCB] dark:border-[#2C2620]">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164] flex items-center gap-1.5">
-              <Flame className="w-3.5 h-3.5" />
-              <span>Candlelight Prayer</span>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164]">
+              Prayer
             </p>
             <p className="font-serif italic text-xs sm:text-[13px] leading-relaxed text-[#3B342E] dark:text-[#DED5C8] mt-1.5">
               &ldquo;{selectedDay.prayer}&rdquo;
@@ -712,7 +852,7 @@ export default function AdventView({
           </div>
         </div>
 
-        {/* Personal Advent Reflection Journal */}
+        {/* Personal Journal Reflection */}
         <div className="rounded-2xl p-3.5 bg-[#FAF7F2] dark:bg-[#161310] border border-[#E6DCCB] dark:border-[#2C2620] space-y-2">
           <div className="flex items-center justify-between gap-2">
             <label
@@ -724,7 +864,7 @@ export default function AdventView({
               className="text-[11px] font-bold uppercase tracking-wider text-[#6B635B] dark:text-[#B5ABA0] inline-flex items-center gap-1.5"
             >
               <PenLine className="w-3.5 h-3.5 text-[#9A6B24] dark:text-[#DFB164]" />
-              <span>My Reflection &amp; Prayer Note</span>
+              <span>Your Journal</span>
             </label>
             {reflectionSavedAt && (
               <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
@@ -744,7 +884,7 @@ export default function AdventView({
               setReflectionDraft(e.target.value);
               setReflectionSavedAt(false);
             }}
-            placeholder="Jot a short prayer, gratitude, or how God spoke to you today..."
+            placeholder="Write a short prayer, reflection, or gratitude..."
             className="w-full rounded-xl border border-[#DFD5C5] dark:border-[#322C26] bg-[#FDFCFA] dark:bg-[#1D1A17] px-3 py-2 text-base sm:text-xs text-[#1C1917] dark:text-[#F5F0E8] focus:outline-none focus:ring-2 focus:ring-[#B88435]/40"
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -754,7 +894,7 @@ export default function AdventView({
               disabled={savingReflection}
               className="px-3 py-1.5 rounded-xl bg-[#EFE7D8] hover:bg-[#E5D9C3] dark:bg-[#2A241E] dark:hover:bg-[#352E26] text-[#5F4114] dark:text-[#E6C78B] text-xs font-semibold transition"
             >
-              {savingReflection ? "Saving..." : "Save Reflection"}
+              {savingReflection ? "Saving..." : "Save Note"}
             </button>
 
             <button
@@ -780,28 +920,26 @@ export default function AdventView({
           </div>
         </div>
 
-        {/* Complete Step & Advance Along Path */}
+        {/* Mark Day Complete CTA */}
         <div className="pt-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
           <button
             type="button"
             onClick={() => handleToggleDayComplete(selectedDay)}
-            className={`flex-1 py-3 px-4 rounded-2xl text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm active:scale-[0.99] transition ${
+            className={`flex-1 py-3 px-4 rounded-full text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm active:scale-[0.99] transition ${
               isCompleted
-                ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                : "bg-gradient-to-r from-[#9A6B24] via-[#B88435] to-[#9A6B24] hover:brightness-105 text-white"
+                ? "bg-[#5D5037] hover:bg-[#4E432D] text-[#FAF7F2] border border-[#DFB164]/60"
+                : "bg-[#EFD091] hover:bg-[#E6C176] text-[#1C1610]"
             }`}
           >
             {isCompleted ? (
               <>
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Day {selectedDay.dayNumber} Completed ✓</span>
+                <CheckCircle2 className="w-4 h-4 text-[#EFD091]" />
+                <span>✓ Read · Undo</span>
               </>
             ) : (
               <>
                 <Sparkles className="w-4 h-4" />
-                <span>
-                  Complete Day {selectedDay.dayNumber} &amp; Light the Path
-                </span>
+                <span>Mark day complete</span>
               </>
             )}
           </button>
@@ -813,9 +951,9 @@ export default function AdventView({
                 handleSelectStep(nextDay);
                 scrollToStep(nextDay.id);
               }}
-              className="py-3 px-4 rounded-2xl border border-[#DFB164] bg-[#FAF4E8] dark:bg-[#292117] text-[#7B531A] dark:text-[#F2CA7E] text-sm font-semibold inline-flex items-center justify-center gap-1.5 hover:brightness-95 transition"
+              className="py-3 px-4 rounded-full border border-[#DFB164] bg-[#FAF4E8] dark:bg-[#292117] text-[#7B531A] dark:text-[#F2CA7E] text-sm font-semibold inline-flex items-center justify-center gap-1.5 hover:brightness-95 transition"
             >
-              <span>Day {nextDay.dayNumber}</span>
+              <span>Next reading</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           )}
@@ -826,54 +964,40 @@ export default function AdventView({
 
   return (
     <div className="max-w-6xl mx-auto pb-16 space-y-5 sm:space-y-6">
-      {/* 1. Interactive 5-Candle Advent Wreath Sanctuary Hero */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#16110D] via-[#231911] to-[#120E0A] border border-[#DFB164]/40 text-[#FAF7F2] shadow-xl p-4 sm:p-6">
-        {/* Dynamic ambient room candlelight that brightens as more candles are lit (0..5) */}
+      {/* 1. Realistic Evergreen Advent Wreath + Interactive Flickering Lamp Candles */}
+      <section className="relative overflow-hidden rounded-3xl bg-[#1C150D] border border-[#DFB164]/35 text-[#FAF7F2] shadow-xl p-4 sm:p-6">
+        {/* Dynamic ambient candlelight glow */}
         <div
           aria-hidden="true"
           style={{
-            opacity: 0.22 + litCount * 0.14,
+            opacity: 0.16 + litCount * 0.14,
           }}
-          className="pointer-events-none absolute left-1/2 -top-16 -translate-x-1/2 w-[520px] h-[300px] rounded-full bg-[radial-gradient(ellipse,rgba(251,191,36,0.42),rgba(217,119,6,0.14)_52%,transparent_75%)] transition-opacity duration-700"
+          className="pointer-events-none absolute left-1/2 -top-16 -translate-x-1/2 w-[540px] h-[300px] rounded-full bg-[radial-gradient(ellipse,rgba(251,191,36,0.40),rgba(217,119,6,0.12)_54%,transparent_76%)] transition-opacity duration-700"
         />
 
         <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
-          {/* Left / Top: Interactive Evergreen Wreath & 5 Candles */}
+          {/* Left / Top: Photorealistic Evergreen Wreath + 5 Interactive Candles */}
           <div className="lg:col-span-7 flex flex-col items-center">
-            <div className="w-full flex flex-wrap items-center justify-between gap-2 mb-1">
-              <div>
-                <p className="text-[10px] sm:text-xs font-bold uppercase tracking-[0.18em] text-[#F2CA7E] inline-flex items-center gap-1.5">
-                  <Flame className="w-3.5 h-3.5 fill-[#F59E0B] text-[#FDE68A]" />
-                  <span>Advent {activeYear} · Wreath &amp; Lantern Path</span>
-                </p>
-                <h1 className="font-serif text-2xl sm:text-3xl font-semibold tracking-tight text-[#FAF7F2] mt-0.5">
-                  Walk Toward the Light
-                </h1>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span className="px-2.5 py-1 rounded-full bg-white/10 border border-[#F7D58A]/30 text-[#FAE2AE] text-[11px] font-semibold">
-                  {litCount}/5 Candles Lit
-                </span>
-                <span className="px-2.5 py-1 rounded-full bg-white/10 border border-[#F7D58A]/30 text-[#FAE2AE] text-[11px] font-semibold">
-                  {completedCount}/{schedule.length} Days
-                </span>
-              </div>
+            <div className="w-full mb-1">
+              <p className="text-[10px] sm:text-xs font-bold uppercase tracking-[0.18em] text-[#EFD091]">
+                Advent {activeYear} · Light in the Wait
+              </p>
+              <h1 className="font-serif text-2xl sm:text-3xl font-semibold tracking-tight text-[#FAF7F2] mt-0.5">
+                The Advent Wreath
+              </h1>
+              <p className="text-xs text-[#CBBBA4] mt-0.5">
+                Tap any candle on the evergreen wreath to light its flame and
+                read that week&apos;s blessing.
+              </p>
             </div>
 
-            <p className="w-full text-xs text-[#D7C9B4] mb-1">
-              Tap any candle on the wreath to light it and read its Advent
-              blessing, then follow the stepping stones below through Christmas
-              Day.
-            </p>
-
-            {/* Interactive SVG Wreath */}
-            <div className="w-full max-w-[430px] mx-auto">
+            {/* Photorealistic Evergreen Wreath Composite SVG */}
+            <div className="w-full max-w-[460px] mx-auto">
               <svg
-                viewBox="0 0 420 268"
+                viewBox="0 0 460 296"
                 className="w-full h-auto select-none overflow-visible"
                 role="img"
-                aria-label="Interactive five-candle Advent wreath"
+                aria-label="Interactive evergreen Advent wreath with five candles"
               >
                 <defs>
                   {ADVENT_CANDLES.map((c) => (
@@ -890,94 +1014,59 @@ export default function AdventView({
                       <stop offset="100%" stopColor={c.waxGradient[2]} />
                     </linearGradient>
                   ))}
+
+                  <linearGradient
+                    id="outer-flame-grad"
+                    x1="50%"
+                    y1="0%"
+                    x2="50%"
+                    y2="100%"
+                  >
+                    <stop offset="0%" stopColor="#FBBF24" />
+                    <stop offset="55%" stopColor="#F59E0B" />
+                    <stop offset="100%" stopColor="#D97706" />
+                  </linearGradient>
+
                   <radialGradient id="candle-halo" cx="50%" cy="50%" r="50%">
-                    <stop offset="0%" stopColor="#FDE68A" stopOpacity="0.85" />
-                    <stop offset="45%" stopColor="#F59E0B" stopOpacity="0.34" />
+                    <stop offset="0%" stopColor="#FDE68A" stopOpacity="0.9" />
+                    <stop offset="42%" stopColor="#F59E0B" stopOpacity="0.38" />
                     <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
                   </radialGradient>
-                  <radialGradient id="wreath-table-glow" cx="50%" cy="50%" r="50%">
-                    <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.28" />
-                    <stop offset="100%" stopColor="#000000" stopOpacity="0" />
+
+                  <radialGradient id="bough-warmth" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.36" />
+                    <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
                   </radialGradient>
+
+                  {/* Soft radial feather mask so the realistic wreath photo melts invisibly into #1C150D */}
+                  <radialGradient id="wreath-edge-fade" cx="50%" cy="52%" r="50%">
+                    <stop offset="0%" stopColor="white" stopOpacity="1" />
+                    <stop offset="72%" stopColor="white" stopOpacity="1" />
+                    <stop offset="98%" stopColor="black" stopOpacity="0" />
+                  </radialGradient>
+                  <mask id="wreath-photo-mask">
+                    <rect
+                      x="0"
+                      y="40"
+                      width="460"
+                      height="256"
+                      fill="url(#wreath-edge-fade)"
+                    />
+                  </mask>
                 </defs>
 
-                {/* Warm tabletop reflection */}
-                <ellipse
-                  cx="210"
-                  cy="218"
-                  rx="172"
-                  ry="42"
-                  fill="url(#wreath-table-glow)"
-                  opacity={0.35 + litCount * 0.13}
-                />
-                <ellipse
-                  cx="210"
-                  cy="214"
-                  rx="154"
-                  ry="38"
-                  fill="rgba(0,0,0,0.48)"
+                {/* Realistic Evergreen Wreath Base Image */}
+                <image
+                  href="/advent-wreath.jpg"
+                  x="0"
+                  y="40"
+                  width="460"
+                  height="256"
+                  preserveAspectRatio="xMidYMid meet"
+                  mask="url(#wreath-photo-mask)"
                 />
 
-                {/* Layered Evergreen Boughs */}
-                <ellipse
-                  cx="210"
-                  cy="202"
-                  rx="146"
-                  ry="36"
-                  fill="none"
-                  stroke="#133422"
-                  strokeWidth="30"
-                />
-                <ellipse
-                  cx="210"
-                  cy="199"
-                  rx="146"
-                  ry="35"
-                  fill="none"
-                  stroke="#1D4D32"
-                  strokeWidth="20"
-                  strokeDasharray="19 7"
-                  strokeLinecap="round"
-                />
-                <ellipse
-                  cx="210"
-                  cy="197"
-                  rx="143"
-                  ry="33"
-                  fill="none"
-                  stroke="#2C6E48"
-                  strokeWidth="9"
-                  strokeDasharray="9 15"
-                  strokeLinecap="round"
-                />
-                <ellipse
-                  cx="210"
-                  cy="203"
-                  rx="122"
-                  ry="24"
-                  fill="rgba(12, 9, 7, 0.55)"
-                  stroke="#0F291B"
-                  strokeWidth="3"
-                />
-
-                {/* Holly & Gold Berry Accents around the Evergreen Ring */}
-                {[
-                  { x: 68, y: 202 },
-                  { x: 114, y: 225 },
-                  { x: 210, y: 234 },
-                  { x: 306, y: 225 },
-                  { x: 352, y: 202 },
-                  { x: 162, y: 170 },
-                  { x: 258, y: 170 },
-                ].map((b, idx) => (
-                  <g key={`berry-${idx}`}>
-                    <circle cx={b.x - 3} cy={b.y} r="3.2" fill="#DC2626" />
-                    <circle cx={b.x + 3} cy={b.y + 1.5} r="2.8" fill="#B91C1C" />
-                    <circle cx={b.x} cy={b.y - 3} r="2.4" fill="#F59E0B" />
-                  </g>
-                ))}
-
-                {/* 5 Interactive Candles in Back-to-Front Depth Order */}
+                {/* 5 Interactive Lamp Candles Mounted in Back-to-Front Depth Order */}
                 {WREATH_PAINT_ORDER.map((candleId, idx) => {
                   const slot = WREATH_CANDLE_SLOTS[candleId];
                   const meta = candleById.get(candleId)!;
@@ -1003,26 +1092,35 @@ export default function AdventView({
                       }}
                       className="cursor-pointer group focus:outline-none"
                     >
-                      {/* Warm Halo Behind Flame when Lit */}
+                      {/* Warm Golden Candlelight Cast onto Nearby Pine Needles when Lit */}
                       {isLit && (
-                        <circle
+                        <ellipse
                           cx={slot.cx}
-                          cy={topY - 18}
-                          r={candleId === "christ" ? 42 : 34}
-                          fill="url(#candle-halo)"
-                          className="advent-halo-pulse"
+                          cy={slot.baseY + 4}
+                          rx="48"
+                          ry="18"
+                          fill="url(#bough-warmth)"
                         />
                       )}
 
-                      {/* Brass Holder Saucer */}
+                      {/* Deep Evergreen Nest Shadow Under Holder */}
                       <ellipse
                         cx={slot.cx}
-                        cy={slot.baseY + 3}
-                        rx={halfW + 6}
-                        ry="6"
+                        cy={slot.baseY + 5}
+                        rx={halfW + 9}
+                        ry="7.5"
+                        fill="rgba(8, 6, 4, 0.72)"
+                      />
+
+                      {/* Antique Brass Candle Saucer */}
+                      <ellipse
+                        cx={slot.cx}
+                        cy={slot.baseY + 2.5}
+                        rx={halfW + 5}
+                        ry="5.5"
                         fill="#785118"
                         stroke="#DFB164"
-                        strokeWidth="1.2"
+                        strokeWidth="1.1"
                       />
 
                       {/* Candle Pillar Body */}
@@ -1036,24 +1134,24 @@ export default function AdventView({
                         stroke={
                           isFocused
                             ? "#FDE68A"
-                            : "rgba(255, 255, 255, 0.22)"
+                            : "rgba(255, 255, 255, 0.24)"
                         }
                         strokeWidth={isFocused ? "2" : "1"}
                       />
 
-                      {/* Subtle Specular Wax Sheen */}
+                      {/* Specular Wax Highlight */}
                       <rect
                         x={slot.cx - halfW + 3}
                         y={topY + 4}
-                        width="4"
+                        width="3.8"
                         height={slot.height - 8}
                         rx="2"
-                        fill="rgba(255,255,255,0.22)"
+                        fill="rgba(255,255,255,0.23)"
                       />
 
                       {/* Gold Cross Emblem on Center Christ Candle */}
                       {candleId === "christ" && (
-                        <g opacity="0.82">
+                        <g opacity="0.84">
                           <rect
                             x={slot.cx - 1.4}
                             y={topY + 28}
@@ -1073,7 +1171,40 @@ export default function AdventView({
                         </g>
                       )}
 
-                      {/* Top Wax Rim (warm glowing wax pool when lit) */}
+                      {/* Foreground Pine Needle Sprigs Tucking the Candle Base into the Wreath */}
+                      <g
+                        stroke="#284A26"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        opacity="0.9"
+                      >
+                        <line
+                          x1={slot.cx - halfW - 4}
+                          y1={slot.baseY + 6}
+                          x2={slot.cx - halfW + 4}
+                          y2={slot.baseY - 1}
+                        />
+                        <line
+                          x1={slot.cx - 4}
+                          y1={slot.baseY + 7}
+                          x2={slot.cx - 1}
+                          y2={slot.baseY}
+                        />
+                        <line
+                          x1={slot.cx + 5}
+                          y1={slot.baseY + 7}
+                          x2={slot.cx + 2}
+                          y2={slot.baseY}
+                        />
+                        <line
+                          x1={slot.cx + halfW + 4}
+                          y1={slot.baseY + 6}
+                          x2={slot.cx + halfW - 4}
+                          y2={slot.baseY - 1}
+                        />
+                      </g>
+
+                      {/* Melted Wax Pool Rim */}
                       <ellipse
                         cx={slot.cx}
                         cy={topY}
@@ -1093,107 +1224,30 @@ export default function AdventView({
                         strokeLinecap="round"
                       />
 
-                      {/* Animated Multi-Layer Flame when Lit */}
+                      {/* Live Multi-Harmonic Flickering Flame when Lit */}
                       {isLit ? (
-                        <g
-                          className={
-                            idx % 2 === 0
-                              ? "advent-flame-flicker"
-                              : "advent-flame-flicker-alt"
-                          }
-                        >
-                          {/* Outer Amber Teardrop */}
-                          <path
-                            d={`M ${slot.cx} ${
-                              topY - (candleId === "christ" ? 34 : 29)
-                            } C ${slot.cx + 9} ${topY - 18}, ${slot.cx + 8} ${
-                              topY - 6
-                            }, ${slot.cx} ${topY - 5} C ${slot.cx - 8} ${
-                              topY - 6
-                            }, ${slot.cx - 9} ${topY - 18}, ${slot.cx} ${
-                              topY - (candleId === "christ" ? 34 : 29)
-                            } Z`}
-                            fill="#F59E0B"
-                          />
-                          {/* Inner Golden Teardrop */}
-                          <path
-                            d={`M ${slot.cx} ${
-                              topY - (candleId === "christ" ? 26 : 22)
-                            } C ${slot.cx + 5.5} ${topY - 15}, ${slot.cx + 5} ${
-                              topY - 7
-                            }, ${slot.cx} ${topY - 6} C ${slot.cx - 5} ${
-                              topY - 7
-                            }, ${slot.cx - 5.5} ${topY - 15}, ${slot.cx} ${
-                              topY - (candleId === "christ" ? 26 : 22)
-                            } Z`}
-                            fill="#FDE68A"
-                          />
-                          {/* White-Hot Core */}
-                          <ellipse
-                            cx={slot.cx}
-                            cy={topY - 10}
-                            rx="2.5"
-                            ry="4.5"
-                            fill="#FFFBEB"
-                          />
-                        </g>
+                        <LiveCandleFlame
+                          cx={slot.cx}
+                          topY={topY}
+                          isChrist={candleId === "christ"}
+                          seed={idx}
+                        />
                       ) : (
-                        /* Subtle unlit hover spark hint */
                         <circle
                           cx={slot.cx}
                           cy={topY - 11}
                           r="4"
-                          fill="rgba(253, 230, 138, 0.18)"
+                          fill="rgba(253, 230, 138, 0.16)"
                           className="group-hover:fill-amber-300/60 transition"
                         />
                       )}
-
-                      {/* Candle Label Chip */}
-                      <g
-                        transform={`translate(${slot.cx}, ${
-                          candleId === "joy" || candleId === "love"
-                            ? slot.baseY + 24
-                            : candleId === "christ"
-                            ? slot.baseY + 21
-                            : slot.baseY - slot.height - (isLit ? 42 : 20)
-                        })`}
-                      >
-                        <rect
-                          x="-31"
-                          y="-9"
-                          width="62"
-                          height="17"
-                          rx="8.5"
-                          fill={
-                            isFocused
-                              ? "rgba(223, 177, 100, 0.95)"
-                              : "rgba(18, 14, 10, 0.82)"
-                          }
-                          stroke={
-                            isLit
-                              ? "rgba(253, 230, 138, 0.75)"
-                              : "rgba(255,255,255,0.18)"
-                          }
-                          strokeWidth="1"
-                        />
-                        <text
-                          x="0"
-                          y="3"
-                          textAnchor="middle"
-                          fontSize="9.5"
-                          fontWeight="700"
-                          fill={isFocused ? "#141210" : "#FAF7F2"}
-                        >
-                          {slot.shortTag}
-                        </text>
-                      </g>
                     </g>
                   );
                 })}
               </svg>
             </div>
 
-            {/* 5 Quick-Select Candle Pills */}
+            {/* 5 Clean Candle Selector Pills */}
             <div className="mt-1 flex flex-wrap items-center justify-center gap-1.5">
               {ADVENT_CANDLES.map((c) => {
                 const isLit = litSet.has(c.id);
@@ -1203,10 +1257,10 @@ export default function AdventView({
                     key={c.id}
                     type="button"
                     onClick={() => setFocusedCandleId(c.id)}
-                    className={`px-2.5 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border transition ${
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border transition ${
                       isFocused
                         ? "bg-[#FAF7F2] text-[#141210] border-[#FDE68A] shadow-sm"
-                        : "bg-white/[0.08] text-[#EDE3D2] border-white/15 hover:bg-white/15"
+                        : "bg-white/[0.07] text-[#EDE3D2] border-white/15 hover:bg-white/15"
                     }`}
                   >
                     <span
@@ -1214,10 +1268,13 @@ export default function AdventView({
                       className="w-2.5 h-2.5 rounded-full shrink-0"
                     />
                     <span>
-                      {c.id === "christ" ? "Christ" : `${c.weekNumber}. ${c.theme}`}
+                      {c.id === "christ" ? "Christ" : `${c.theme}`}
                     </span>
                     {isLit && (
-                      <Flame className="w-3 h-3 fill-[#F59E0B] text-[#F59E0B]" />
+                      <span
+                        aria-label="Lit"
+                        className="w-1.5 h-1.5 rounded-full bg-[#FBBF24] shadow-[0_0_6px_#F59E0B]"
+                      />
                     )}
                   </button>
                 );
@@ -1226,28 +1283,24 @@ export default function AdventView({
           </div>
 
           {/* Right / Bottom: Focused Candle Liturgy & Blessing Card */}
-          <div className="lg:col-span-5 rounded-2xl p-4 sm:p-5 bg-white/[0.06] backdrop-blur-sm border border-[#F7D58A]/25 space-y-3">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <span
-                  style={{ backgroundColor: focusedCandle.badgeColor }}
-                  className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider text-white"
-                >
-                  {focusedCandle.id === "christ"
-                    ? "Christmas Day"
-                    : `Week ${focusedCandle.weekNumber} of Advent`}
-                </span>
-                <h2 className="font-serif text-xl font-semibold text-[#FAF7F2] mt-1">
-                  {focusedCandle.theme} · {focusedCandle.traditionalName}
-                </h2>
-                <p className="text-xs text-[#D5C7B2]">
-                  {focusedCandle.subtitle}
-                </p>
-              </div>
+          <div className="lg:col-span-5 rounded-2xl p-4 sm:p-5 bg-white/[0.05] backdrop-blur-sm border border-[#F7D58A]/25 space-y-3">
+            <div>
+              <span
+                style={{ backgroundColor: focusedCandle.badgeColor }}
+                className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider text-white"
+              >
+                {focusedCandle.id === "christ"
+                  ? "Christmas Day"
+                  : `Week ${focusedCandle.weekNumber} · ${focusedCandle.theme}`}
+              </span>
+              <h2 className="font-serif text-xl font-semibold text-[#FAF7F2] mt-1.5">
+                {focusedCandle.traditionalName}
+              </h2>
+              <p className="text-xs text-[#D5C7B2]">{focusedCandle.subtitle}</p>
             </div>
 
-            <div className="rounded-xl p-3 bg-black/25 border border-white/10 space-y-1.5">
-              <p className="text-[11px] font-semibold text-[#F2CA7E]">
+            <div className="rounded-xl p-3 bg-black/30 border border-white/10 space-y-1.5">
+              <p className="text-[11px] font-semibold text-[#EFD091]">
                 {focusedCandle.keyVerseRef}
               </p>
               <p className="font-serif italic text-xs leading-relaxed text-[#F5EDE0]">
@@ -1262,14 +1315,14 @@ export default function AdventView({
               </p>
             </div>
 
-            <div className="pt-1 flex flex-wrap items-center gap-2">
+            <div className="pt-1">
               <button
                 type="button"
                 onClick={() => handleToggleCandle(focusedCandle.id)}
-                className={`flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition ${
+                className={`w-full py-2.5 px-4 rounded-full text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition ${
                   focusedCandleIsLit
-                    ? "bg-[#DFB164]/25 border border-[#FDE68A]/60 text-[#FDE68A] hover:bg-[#DFB164]/35"
-                    : "bg-gradient-to-r from-[#F59E0B] to-[#D97706] text-[#141210] shadow-md hover:brightness-105"
+                    ? "bg-[#DFB164]/20 border border-[#FDE68A]/55 text-[#FDE68A] hover:bg-[#DFB164]/30"
+                    : "bg-[#EFD091] hover:bg-[#E5C075] text-[#18120B] shadow-md"
                 }`}
               >
                 <Flame
@@ -1279,7 +1332,7 @@ export default function AdventView({
                 />
                 <span>
                   {focusedCandleIsLit
-                    ? `${focusedCandle.theme} Candle Lit ✓ (Tap to Unlight)`
+                    ? `${focusedCandle.theme} Candle Lit · Extinguish`
                     : `Light the ${focusedCandle.theme} Candle`}
                 </span>
               </button>
@@ -1288,50 +1341,44 @@ export default function AdventView({
         </div>
       </section>
 
-      {/* Mobile Quick-Open Today's / Selected Step Bar */}
+      {/* Mobile Selected Reading Quick Card */}
       {selectedDay && (
         <div className="lg:hidden rounded-2xl p-3.5 bg-[#FDFCFA] dark:bg-[#1D1A17] border border-[#E6DCCB] dark:border-[#2F2A24] shadow-sm flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164]">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#9A6B24] dark:text-[#EFD091]">
               {selectedDay.isToday
-                ? `Today's Step · Day ${selectedDay.dayNumber}`
-                : `Selected · Day ${selectedDay.dayNumber} (${selectedDay.dateLabel})`}
+                ? `Today's Reading · ${selectedDay.dateLabel}`
+                : `Selected Reading · ${selectedDay.dateLabel}`}
             </p>
-            <p className="font-serif text-sm font-semibold text-[#1C1917] dark:text-[#F5F0E8] truncate">
+            <p className="font-serif text-base font-semibold text-[#1C1917] dark:text-[#F5F0E8] truncate">
               {selectedDay.title}
             </p>
-            <p className="text-[11px] text-[#6B635B] dark:text-[#A39A90] truncate">
-              {selectedDay.scriptureRef} · {selectedDay.wordGem.word} (
-              {selectedDay.wordGem.transliteration})
+            <p className="text-xs text-[#6B635B] dark:text-[#A39A90] truncate">
+              {selectedDay.scriptureRef}
             </p>
           </div>
           <button
             type="button"
             onClick={() => setMobileSheetOpen(true)}
-            className="px-3.5 py-2 rounded-xl bg-[#9A6B24] text-white text-xs font-semibold shrink-0 inline-flex items-center gap-1 shadow-sm"
+            className="px-4 py-2 rounded-full bg-[#EFD091] text-[#1C1610] text-xs font-bold shrink-0 inline-flex items-center gap-1 shadow-sm"
           >
-            <span>Open</span>
-            <ChevronRight className="w-3.5 h-3.5" />
+            <span>Open reading</span>
+            <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
       )}
 
-      {/* 2. Main Split Workspace: Winding Lantern Stepping-Stone Path (Left) + Daily Study Sanctuary (Right) */}
+      {/* 2. Main Split Workspace: Footstep Walking Path (Left) + Daily Reading Sanctuary (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column: Winding Lantern Footpath */}
-        <section className="lg:col-span-5 rounded-3xl bg-[#FDFCFA] dark:bg-[#1A1714] border border-[#E6DCCB] dark:border-[#2E2822] shadow-sm overflow-hidden">
-          {/* Path Header & Progress Bar */}
-          <div className="p-4 sm:p-5 border-b border-[#EFE8DC] dark:border-[#2A2520] space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#9A6B24] dark:text-[#DFB164]">
-                  {schedule[0]?.dateLabel} – Dec 25
-                </p>
-                <h2 className="font-serif text-lg sm:text-xl font-semibold text-[#1C1917] dark:text-[#F5F0E8]">
-                  The Advent Walking Path
-                </h2>
-              </div>
+        {/* Left Column: Clean Editorial Footstep Trail (No flame icons, no day/candle counters) */}
+        <section className="lg:col-span-5 rounded-3xl bg-[#FDFCFA] dark:bg-[#171411] border border-[#E6DCCB] dark:border-[#2C2620] shadow-sm overflow-hidden">
+          {/* Header with Jump to Week */}
+          <div className="px-5 py-4 border-b border-[#EFE8DC] dark:border-[#26211C] flex items-center justify-between gap-3">
+            <h2 className="font-serif text-xl sm:text-2xl font-semibold tracking-tight text-[#1C1917] dark:text-[#FAF7F2]">
+              The Advent path
+            </h2>
 
+            <div className="flex items-center gap-2 shrink-0">
               {todayStep && (
                 <button
                   type="button"
@@ -1339,271 +1386,224 @@ export default function AdventView({
                     handleSelectStep(todayStep, { openSheetOnMobile: false });
                     scrollToStep(todayStep.id);
                   }}
-                  className="px-2.5 py-1.5 rounded-xl bg-[#FAF4E8] dark:bg-[#2B2217] border border-[#DFC9A3] dark:border-[#4D3B22] text-[#7B531A] dark:text-[#F2CA7E] text-xs font-semibold shrink-0 hover:brightness-95 transition"
+                  className="px-2.5 py-1.5 rounded-full border border-[#DFC9A3] dark:border-[#4A3B24] text-[#7B531A] dark:text-[#EFD091] text-xs font-semibold hover:bg-[#FAF4E8] dark:hover:bg-[#241D15] transition"
                 >
-                  Jump to Today
+                  Today
                 </button>
               )}
-            </div>
-
-            {/* Progress Bar */}
-            <div className="space-y-1">
-              <div className="flex items-center justify-between text-[11px] text-[#6B635B] dark:text-[#A39A90]">
-                <span>
-                  {completedCount} of {schedule.length} stepping stones lit
-                </span>
-                <span className="font-semibold text-[#9A6B24] dark:text-[#DFB164]">
-                  {pctComplete}%
-                </span>
-              </div>
-              <div className="h-2 rounded-full bg-[#EFE8DC] dark:bg-[#2A2520] overflow-hidden">
-                <div
-                  style={{ width: `${pctComplete}%` }}
-                  className="h-full rounded-full bg-gradient-to-r from-[#9A6B24] via-[#DFB164] to-[#F59E0B] transition-all duration-500"
-                />
-              </div>
+              <select
+                aria-label="Jump to Advent week"
+                defaultValue=""
+                onChange={(e) => {
+                  const id = e.target.value;
+                  if (!id) return;
+                  weekSectionRefs.current[id]?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "start",
+                  });
+                  e.target.value = "";
+                }}
+                className="px-3 py-1.5 rounded-full border border-[#DFD5C5] dark:border-[#383028] bg-[#FAF7F2] dark:bg-[#211C17] text-xs font-medium text-[#3F3831] dark:text-[#E5DDD2] focus:outline-none focus:ring-2 focus:ring-[#DFB164]/40"
+              >
+                <option value="" disabled>
+                  Jump to week
+                </option>
+                {weekGroups.map((g) => (
+                  <option key={g.candle.id} value={g.candle.id}>
+                    {WEEK_LABELS[g.candle.id].kicker} ·{" "}
+                    {WEEK_LABELS[g.candle.id].heading}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 
-          {/* Winding Stepping-Stone Trail Canvas */}
-          <div className="px-3 py-4 bg-[radial-gradient(circle_at_top,rgba(223,177,100,0.10),transparent_60%)]">
-            <div
-              style={{ height: `${pathLayout.totalHeight}px` }}
-              className="relative w-full max-w-[380px] mx-auto select-none"
-            >
-              {/* Continuous Cubic-Bezier Footpath SVG */}
-              <svg
-                viewBox={`0 0 ${PATH_VIEW_WIDTH} ${pathLayout.totalHeight}`}
-                preserveAspectRatio="none"
-                className="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
-                aria-hidden="true"
-              >
-                {/* Subtle Starlight Accents Along the Trail Margins */}
-                {pathLayout.nodes
-                  .filter((_, idx) => idx % 3 === 1)
-                  .map((n) => {
-                    const starX = n.x > 190 ? 48 : 332;
-                    return (
-                      <g
-                        key={`star-${n.day.id}`}
-                        opacity="0.32"
-                        transform={`translate(${starX}, ${n.y - 12})`}
-                      >
-                        <circle cx="0" cy="0" r="2" fill="#DFB164" />
-                        <circle cx="8" cy="14" r="1.3" fill="#B88435" />
-                      </g>
-                    );
-                  })}
+          {/* 5 Week Sections with Winding Footstep Trail */}
+          <div className="px-4 sm:px-5 py-4 space-y-6">
+            {weekGroups.map((group) => {
+              const labelMeta = WEEK_LABELS[group.candle.id];
 
-                {/* Unlit / Base Trail Segments */}
-                {pathLayout.nodes.slice(0, -1).map((curr, idx) => {
-                  const next = pathLayout.nodes[idx + 1];
-                  const midY = (curr.y + next.y) / 2;
-                  const d = `M ${curr.x} ${curr.y} C ${curr.x} ${midY}, ${next.x} ${midY}, ${next.x} ${next.y}`;
-                  const segmentLit = completedSet.has(curr.day.id);
-
-                  return (
-                    <g key={`seg-${curr.day.id}`}>
-                      {/* Soft Stone Trail Bed */}
-                      <path
-                        d={d}
-                        fill="none"
-                        stroke="rgba(154, 107, 36, 0.16)"
-                        strokeWidth="12"
-                        strokeLinecap="round"
-                      />
-                      {segmentLit ? (
-                        <>
-                          {/* Warm Lantern Path Halo */}
-                          <path
-                            d={d}
-                            fill="none"
-                            stroke="rgba(245, 158, 11, 0.34)"
-                            strokeWidth="16"
-                            strokeLinecap="round"
-                          />
-                          {/* Lit Golden Trail */}
-                          <path
-                            d={d}
-                            fill="none"
-                            stroke="#DFB164"
-                            strokeWidth="5.5"
-                            strokeLinecap="round"
-                          />
-                        </>
-                      ) : (
-                        /* Upcoming Dashed Footsteps */
-                        <path
-                          d={d}
-                          fill="none"
-                          stroke="rgba(140, 122, 101, 0.55)"
-                          strokeWidth="3"
-                          strokeDasharray="6 9"
-                          strokeLinecap="round"
-                        />
-                      )}
-                    </g>
-                  );
-                })}
-              </svg>
-
-              {/* Week Chapter Gate Banners + Interactive Stepping Stones */}
-              {pathLayout.nodes.map(({ day, x, y, gateAbove }) => {
-                const candle = candleById.get(day.candleId) || ADVENT_CANDLES[0];
-                const isDone = completedSet.has(day.id);
-                const isSelected = selectedDay?.id === day.id;
-                const isMilestone = Boolean(
-                  day.isCandleLightingDay || day.isChristmasDay
-                );
-                const leftPct = `${(x / PATH_VIEW_WIDTH) * 100}%`;
-
-                return (
-                  <React.Fragment key={day.id}>
-                    {/* Chapter Gate Ribbon */}
-                    {gateAbove && (
-                      <div
-                        style={{ top: `${gateAbove.y}px` }}
-                        className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-max max-w-[92%]"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setFocusedCandleId(gateAbove.candle.id)}
-                          className="px-3.5 py-1 rounded-full bg-[#1E1711] dark:bg-[#271F17] border border-[#DFB164]/55 text-[#FAF7F2] shadow-md inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide hover:border-[#FDE68A] transition"
-                        >
-                          <span
-                            style={{
-                              backgroundColor: gateAbove.candle.badgeColor,
-                            }}
-                            className="w-2.5 h-2.5 rounded-full shrink-0"
-                          />
-                          <span>
-                            {gateAbove.candle.id === "christ"
-                              ? "Christmas Day · Christ the Light"
-                              : `Week ${gateAbove.candle.weekNumber} · Candle of ${gateAbove.candle.theme}`}
-                          </span>
-                          {litSet.has(gateAbove.candle.id) && (
-                            <Flame className="w-3 h-3 fill-[#F59E0B] text-[#F59E0B]" />
-                          )}
-                        </button>
-                      </div>
-                    )}
-
-                    {/* Stepping Stone Node */}
-                    <div
-                      style={{ left: leftPct, top: `${y}px` }}
-                      className="absolute -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center"
-                    >
-                      {/* Pulsing Beacon Ring on Today's Stone */}
-                      {day.isToday && (
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 rounded-full border-2 border-[#F59E0B] animate-pulse-ring"
-                        />
-                      )}
-
-                      <button
-                        ref={(el) => {
-                          stepRefs.current[day.id] = el;
-                        }}
-                        type="button"
-                        onClick={() =>
-                          handleSelectStep(day, { openSheetOnMobile: true })
-                        }
-                        aria-label={`Day ${day.dayNumber}, ${day.dateLabel}: ${day.title}`}
-                        style={
-                          isDone
-                            ? {
-                                background:
-                                  "linear-gradient(135deg, #F59E0B 0%, #B88435 100%)",
-                              }
-                            : isMilestone
-                            ? {
-                                borderColor: candle.badgeColor,
-                              }
-                            : undefined
-                        }
-                        className={`relative flex items-center justify-center rounded-full transition-transform active:scale-95 ${
-                          isMilestone ? "w-16 h-16" : "w-[52px] h-[52px]"
-                        } ${
-                          isDone
-                            ? "text-white border-2 border-[#FDE68A] shadow-[0_0_20px_rgba(245,158,11,0.45)]"
-                            : day.isToday
-                            ? "bg-[#241A10] text-[#FDE68A] border-2 border-[#F59E0B] shadow-[0_0_18px_rgba(245,158,11,0.4)]"
-                            : "bg-[#FDFCFA] dark:bg-[#241F1A] text-[#433C35] dark:text-[#E5DDD2] border-2 border-[#D8CBB8] dark:border-[#3E362E] hover:border-[#B88435] shadow-sm"
-                        } ${
-                          isSelected
-                            ? "ring-4 ring-[#DFB164]/45 scale-105"
-                            : "hover:scale-105"
-                        }`}
-                      >
-                        {day.isChristmasDay ? (
-                          <Star
-                            className={`w-6 h-6 ${
-                              isDone
-                                ? "fill-white text-white"
-                                : "fill-[#F59E0B] text-[#F59E0B]"
-                            }`}
-                          />
-                        ) : isDone ? (
-                          <Check className="w-5 h-5 stroke-[2.8]" />
-                        ) : day.isCandleLightingDay ? (
-                          <Flame
-                            style={{
-                              color: day.isToday ? "#FDE68A" : candle.badgeColor,
-                            }}
-                            className="w-5 h-5 fill-current"
-                          />
-                        ) : day.isToday ? (
-                          <Flame className="w-5 h-5 fill-[#F59E0B] text-[#FDE68A]" />
-                        ) : (
-                          <span className="font-serif text-sm font-bold">
-                            {day.dayNumber}
-                          </span>
-                        )}
-                      </button>
-
-                      {/* Compact Stepping-Stone Caption Pill */}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleSelectStep(day, { openSheetOnMobile: true })
-                        }
-                        className={`mt-1 px-2 py-0.5 rounded-lg text-center max-w-[136px] transition ${
-                          isSelected
-                            ? "bg-[#F7EAD0] dark:bg-[#33281A] text-[#6E4912] dark:text-[#F5D491]"
-                            : "bg-[#FDFCFA]/90 dark:bg-[#1A1714]/90 text-[#574F47] dark:text-[#BFB5A8]"
-                        }`}
-                      >
-                        <span className="block text-[10px] font-bold leading-tight truncate">
-                          {day.isToday
-                            ? `Today · ${day.dateLabel.replace(/^[A-Za-z]+,\s*/, "")}`
-                            : `Day ${day.dayNumber} · ${day.dateLabel.replace(
-                                /^[A-Za-z]+,\s*/,
-                                ""
-                              )}`}
-                        </span>
-                        <span className="block text-[10px] leading-tight truncate opacity-85">
-                          {day.scriptureRef}
-                        </span>
-                      </button>
+              return (
+                <div
+                  key={group.candle.id}
+                  ref={(el) => {
+                    weekSectionRefs.current[group.candle.id] = el;
+                  }}
+                  className="space-y-2 scroll-mt-20"
+                >
+                  {/* Editorial Week Banner */}
+                  <button
+                    type="button"
+                    onClick={() => setFocusedCandleId(group.candle.id)}
+                    className="w-full text-left rounded-2xl px-4 py-3 bg-[#F6F0E4] dark:bg-[#201B16] border border-[#E6DAC5] dark:border-[#322A22] hover:border-[#C89B54] transition flex items-center justify-between gap-3"
+                  >
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#9A6B24] dark:text-[#EFD091]">
+                        {labelMeta.kicker}
+                      </p>
+                      <p className="font-serif italic text-xl sm:text-2xl text-[#1C1917] dark:text-[#FAF7F2] leading-tight mt-0.5">
+                        {labelMeta.heading}
+                      </p>
                     </div>
-                  </React.Fragment>
-                );
-              })}
-            </div>
+                    <span
+                      style={{ backgroundColor: group.candle.badgeColor }}
+                      className="w-3 h-3 rounded-full shrink-0 opacity-85"
+                      aria-hidden="true"
+                    />
+                  </button>
+
+                  {/* Winding S-Curve Footstep Steps */}
+                  <div className="pt-1">
+                    {group.days.map(({ day, laneX }, idx) => {
+                      const isDone = completedSet.has(day.id);
+                      const isCurrent = upNextDayId === day.id;
+                      const isSelected = selectedDay?.id === day.id;
+                      const nextInGroup =
+                        idx < group.days.length - 1
+                          ? group.days[idx + 1]
+                          : null;
+
+                      const currCenterX = laneX + 18;
+                      const nextCenterX = nextInGroup
+                        ? nextInGroup.laneX + 18
+                        : currCenterX;
+                      const dx = nextCenterX - currCenterX;
+
+                      const shortDate = day.dateLabel
+                        .replace(/^[A-Za-z]+,\s*/, "")
+                        .toUpperCase();
+
+                      return (
+                        <div key={day.id} className="relative">
+                          {/* Curved Dotted Trail + Tiny Footprints to Next Step */}
+                          {nextInGroup && (
+                            <div
+                              aria-hidden="true"
+                              className="pointer-events-none absolute left-0 top-[32px] -bottom-[32px] w-[92px] z-0"
+                            >
+                              <svg
+                                viewBox="0 0 92 100"
+                                preserveAspectRatio="none"
+                                className="w-full h-full overflow-visible"
+                              >
+                                {isDone ? (
+                                  <path
+                                    d={`M ${currCenterX} 0 C ${currCenterX} 44, ${nextCenterX} 56, ${nextCenterX} 100`}
+                                    fill="none"
+                                    stroke="#DFB164"
+                                    strokeWidth="2.2"
+                                    vectorEffect="non-scaling-stroke"
+                                  />
+                                ) : (
+                                  <path
+                                    d={`M ${currCenterX} 0 C ${currCenterX} 44, ${nextCenterX} 56, ${nextCenterX} 100`}
+                                    fill="none"
+                                    stroke="rgba(166, 148, 122, 0.55)"
+                                    strokeWidth="1.6"
+                                    strokeDasharray="3 5"
+                                    vectorEffect="non-scaling-stroke"
+                                  />
+                                )}
+                              </svg>
+
+                              {/* Pair of Tiny Footsteps Centered on the Curve */}
+                              <div
+                                style={{
+                                  left: `${(currCenterX + nextCenterX) / 2}px`,
+                                  top: "50%",
+                                }}
+                                className="absolute -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#FDFCFA] dark:bg-[#171411] flex items-center justify-center"
+                              >
+                                <TrailFootprints dx={dx} lit={isDone} />
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Clickable Step Row: Numbered Circle on the Curve + Full Title & Scripture Beside It */}
+                          <button
+                            ref={(el) => {
+                              stepRefs.current[day.id] = el;
+                            }}
+                            type="button"
+                            onClick={() =>
+                              handleSelectStep(day, { openSheetOnMobile: true })
+                            }
+                            style={{ paddingLeft: `${laneX}px` }}
+                            className={`relative z-10 w-full text-left py-3 pr-2 rounded-2xl flex items-start gap-3.5 group transition ${
+                              isSelected
+                                ? "bg-[#F7EFE0]/85 dark:bg-[#251F18]"
+                                : "hover:bg-[#F7F2E8]/60 dark:hover:bg-[#1F1A15]"
+                            }`}
+                          >
+                            {/* Clean Circle Node (No Candle Flame Icons) */}
+                            <span
+                              className={`mt-0.5 w-9 h-9 rounded-full shrink-0 flex items-center justify-center text-xs font-bold transition ${
+                                isDone
+                                  ? "bg-[#605237] text-[#FAF7F2] border border-[#DFB164]"
+                                  : isCurrent
+                                  ? "bg-[#EFD091] text-[#1C1610] ring-4 ring-[#EFD091]/25 shadow-[0_0_16px_rgba(239,208,145,0.45)]"
+                                  : "bg-[#FDFCFA] dark:bg-[#1E1A16] text-[#574F47] dark:text-[#C8BEB2] border border-[#CFC2AE] dark:border-[#494037] group-hover:border-[#B88435]"
+                              }`}
+                            >
+                              {isDone ? (
+                                <Check className="w-4 h-4 stroke-[2.6] text-[#EFD091]" />
+                              ) : isCurrent ? (
+                                <span
+                                  aria-hidden="true"
+                                  className="text-sm leading-none"
+                                >
+                                  ✦
+                                </span>
+                              ) : (
+                                <span>{day.dayNumber}</span>
+                              )}
+                            </span>
+
+                            {/* Full-Width Date Kicker, Serif Title & Scripture Reference */}
+                            <span className="min-w-0 flex-1 pt-0.5">
+                              <span
+                                className={`block text-[10px] font-bold uppercase tracking-[0.14em] ${
+                                  isCurrent || day.isToday
+                                    ? "text-[#9A6B24] dark:text-[#EFD091]"
+                                    : isDone
+                                    ? "text-[#7A6848] dark:text-[#C5AD82]"
+                                    : "text-[#8A7F73] dark:text-[#9A9086]"
+                                }`}
+                              >
+                                {shortDate}
+                                {day.isToday
+                                  ? " · TODAY"
+                                  : isDone
+                                  ? " · COMPLETE"
+                                  : isCurrent
+                                  ? " · UP NEXT"
+                                  : ""}
+                              </span>
+                              <span className="block font-serif text-[17px] sm:text-lg font-medium leading-snug text-[#1C1917] dark:text-[#F5EFE4] group-hover:text-[#8C5E1A] dark:group-hover:text-[#EFD091] transition">
+                                {day.title}
+                              </span>
+                              <span className="block text-xs text-[#6B635B] dark:text-[#ABA196] mt-0.5">
+                                {day.scriptureRef}
+                              </span>
+                            </span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </section>
 
         {/* Right Column: Sticky Daily Devotional & Study Sanctuary Card */}
-        <section
-          ref={devotionalCardRef}
-          className="lg:col-span-7 lg:sticky lg:top-6 rounded-3xl bg-[#FDFCFA] dark:bg-[#1D1A17] border border-[#E6DCCB] dark:border-[#2F2A24] shadow-md p-4 sm:p-6"
-        >
+        <section className="lg:col-span-7 lg:sticky lg:top-6 rounded-3xl bg-[#FDFCFA] dark:bg-[#1D1A17] border border-[#E6DCCB] dark:border-[#2F2A24] shadow-md p-4 sm:p-6">
           {renderDevotionalBody(false)}
         </section>
       </div>
 
-      {/* Mobile Slide-Up Devotional Sheet when Tapping Any Stone on the Path */}
+      {/* Mobile Slide-Up Devotional Sheet */}
       {mobileSheetOpen && selectedDay && (
         <div
           className="lg:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end justify-center"
