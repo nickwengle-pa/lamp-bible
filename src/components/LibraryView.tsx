@@ -28,6 +28,7 @@ import {
   Flame,
   Library as LibraryIcon,
   PenLine,
+  CalendarCheck,
 } from "lucide-react";
 import { AppSettings, NoteSourceType, StudyNote } from "@/lib/types";
 import { formatDuration, noteToMarkdown } from "@/lib/client-api";
@@ -42,7 +43,6 @@ import { linkifyScriptureInHtml } from "@/lib/scripture-links";
 import AskVesselChat from "./AskVesselChat";
 import RichNoteModal from "./RichNoteModal";
 import { isAdventSeason } from "@/lib/advent-data";
-import AdventHomeCard from "./plans/AdventHomeCard";
 import { useLocalClock } from "@/lib/useLocalClock";
 
 interface LibraryViewProps {
@@ -61,7 +61,7 @@ interface LibraryViewProps {
   reopenJournalOnOpen?: boolean;
   onConsumedReopenJournal?: () => void;
   onQuickNavigate: (
-    tab: "advent" | "words" | "record" | "youtube" | "bible" | "scan"
+    tab: "plans" | "words" | "record" | "youtube" | "bible" | "scan"
   ) => void;
   onOpenGuide?: () => void;
 }
@@ -157,7 +157,7 @@ export default function LibraryView({
 }: LibraryViewProps) {
   const [search, setSearch] = useState("");
   const localNow = useLocalClock();
-  const showAdventCard = localNow ? isAdventSeason(localNow) : false;
+  const inAdvent = localNow ? isAdventSeason(localNow) : false;
   const [filter, setFilter] = useState<LibrarySection>("all");
   const [seriesFilter, setSeriesFilter] = useState<string>("all");
   const [libraryDrawerOpen, setLibraryDrawerOpen] = useState(false);
@@ -857,44 +857,76 @@ export default function LibraryView({
           </div>
         </button>
 
-        {/* Seasonal: Advent reading plan (Nov 15 to Jan 6 only) */}
-        {showAdventCard && localNow && (
-          <AdventHomeCard now={localNow} onOpen={() => onQuickNavigate("advent")} />
-        )}
-
-        {/* Row 2: Asymmetric Middle — Tall Word & Guides (Left) + Stacked Capture Tools (Right) */}
+        {/* Row 2: Paired Compact Stacks — Word & Guides + Plan (Left) & Record + Scan (Right) */}
         <div className="grid grid-cols-12 gap-2.5 sm:gap-3 items-stretch">
-          {/* Tall Showcase: Word & Guides */}
-          <button
-            type="button"
-            onClick={() => onQuickNavigate("words")}
-            className="col-span-6 relative text-left overflow-hidden rounded-2xl p-3 sm:p-4 flex flex-col justify-between bg-gradient-to-br from-[#F4F3FF] to-[#E4E1FF] dark:from-[#231E38] dark:to-[#161323] border border-[#D2CCFA] dark:border-[#3D3566] hover:border-[#6366F1]/70 dark:hover:border-[#818CF8]/70 shadow-sm active:scale-[0.985] transition group"
-          >
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute -left-8 -top-8 w-28 h-28 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.85),transparent_70%)] dark:bg-[radial-gradient(circle,rgba(165,180,252,0.16),transparent_70%)]"
-            />
-            <span
-              aria-hidden="true"
-              className="pointer-events-none select-none font-serif absolute -bottom-2.5 right-2 text-[58px] sm:text-[68px] font-bold text-indigo-700/[0.11] dark:text-indigo-300/[0.12] leading-none"
+          {/* Left Stack: Word & Guides + Plan */}
+          <div className="col-span-6 flex flex-col gap-2.5 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => onQuickNavigate("words")}
+              className="flex-1 relative text-left overflow-hidden rounded-2xl px-3 py-2.5 sm:px-3.5 sm:py-3 flex items-center gap-2.5 sm:gap-3 bg-gradient-to-br from-[#F4F3FF] to-[#E4E1FF] dark:from-[#231E38] dark:to-[#161323] border border-[#D2CCFA] dark:border-[#3D3566] hover:border-[#6366F1]/70 dark:hover:border-[#818CF8]/70 shadow-sm active:scale-[0.985] transition group"
             >
-              Ω
-            </span>
-            <div className="relative z-10 h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-white/85 dark:bg-black/30 border border-indigo-200/80 dark:border-indigo-400/20 text-indigo-700 dark:text-indigo-300 flex items-center justify-center shadow-sm">
-              <Languages className="w-4 h-4 sm:w-5 sm:h-5" />
-            </div>
-            <div className="relative z-10 mt-3.5 sm:mt-4 min-w-0">
-              <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-indigo-700 dark:text-indigo-300">
-                Original Text
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -left-6 -top-6 w-20 h-20 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.85),transparent_70%)] dark:bg-[radial-gradient(circle,rgba(165,180,252,0.16),transparent_70%)]"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none select-none font-serif absolute -bottom-2 right-2 text-4xl font-bold text-indigo-700/[0.11] dark:text-indigo-300/[0.12] leading-none"
+              >
+                Ω
               </span>
-              <p className="font-serif text-sm sm:text-base font-semibold text-[#1C1917] dark:text-[#F5F0E8] leading-tight mt-0.5">
-                Word &amp; Guides
-              </p>
-              <p className="text-[11px] sm:text-xs text-[#574F47] dark:text-[#C5BFD6] truncate mt-0.5">
-                Greek · Hebrew · Lessons
-              </p>
-            </div>
-          </button>
+              <div className="relative z-10 h-8 w-8 sm:h-9 sm:w-9 rounded-xl bg-white/85 dark:bg-black/30 border border-indigo-200/80 dark:border-indigo-400/20 text-indigo-700 dark:text-indigo-300 flex items-center justify-center shrink-0 shadow-sm">
+                <Languages className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+              </div>
+              <div className="relative z-10 min-w-0">
+                <p className="font-serif text-xs sm:text-sm font-semibold text-[#1C1917] dark:text-[#F5F0E8] leading-tight truncate">
+                  Word &amp; Guides
+                </p>
+                <p className="text-[11px] text-[#574F47] dark:text-[#C5BFD6] truncate">
+                  Greek · Hebrew
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onQuickNavigate("plans")}
+              className="flex-1 relative text-left overflow-hidden rounded-2xl px-3 py-2.5 sm:px-3.5 sm:py-3 flex items-center gap-2.5 sm:gap-3 bg-gradient-to-br from-[#F9F4FC] to-[#EDE2F5] dark:from-[#261D2E] dark:to-[#18131E] border border-[#DEC9EC] dark:border-[#463454] hover:border-[#8B5CF6]/60 dark:hover:border-[#DFB164]/65 shadow-sm active:scale-[0.985] transition group"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -left-6 -top-6 w-20 h-20 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.82),transparent_70%)] dark:bg-[radial-gradient(circle,rgba(239,208,145,0.14),transparent_70%)]"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none select-none font-serif absolute -bottom-1.5 right-2 text-3xl font-bold text-purple-800/[0.10] dark:text-amber-200/[0.11] leading-none"
+              >
+                ✦
+              </span>
+              <div className="relative z-10 h-8 w-8 sm:h-9 sm:w-9 rounded-xl bg-white/85 dark:bg-black/30 border border-purple-200/80 dark:border-purple-400/25 text-[#6D3B96] dark:text-[#E5C9F7] flex items-center justify-center shrink-0 shadow-sm">
+                <CalendarCheck className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+              </div>
+              <div className="relative z-10 min-w-0">
+                <p className="font-serif text-xs sm:text-sm font-semibold text-[#1C1917] dark:text-[#F5F0E8] leading-tight truncate">
+                  Plan
+                </p>
+                <p className="text-[11px] text-[#685078] dark:text-[#D5C3E3] truncate inline-flex items-center gap-1 max-w-full">
+                  {inAdvent ? (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="w-1.5 h-1.5 rounded-full bg-[#F59E0B] shrink-0"
+                      />
+                      <span className="truncate">Current: Advent</span>
+                    </>
+                  ) : (
+                    <span className="truncate">Daily reading</span>
+                  )}
+                </p>
+              </div>
+            </button>
+          </div>
 
           {/* Right Stack: Record Sermon + Scan Bible */}
           <div className="col-span-6 flex flex-col gap-2.5 sm:gap-3">

@@ -857,9 +857,7 @@ export default function VesselApp() {
                 onOpenScripture={handleOpenScripture}
                 reopenJournalOnOpen={reopenJournalOnOpen}
                 onConsumedReopenJournal={() => setReopenJournalOnOpen(false)}
-                onQuickNavigate={(tab) =>
-                  tab === "advent" ? handleOpenPlan("advent") : setActiveTab(tab)
-                }
+                onQuickNavigate={(tab) => goToTab(tab)}
                 onOpenGuide={() => setGuideOpen(true)}
               />
 
