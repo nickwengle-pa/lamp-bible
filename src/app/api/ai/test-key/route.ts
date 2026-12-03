@@ -13,7 +13,7 @@ export async function POST(request: Request) {
     }
 
     const apiKey = resolveApiKey(request);
-    const model = resolveModel(request);
+    const model = await resolveModel(request);
 
     if (!apiKey) {
       return NextResponse.json(

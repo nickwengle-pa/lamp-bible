@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     if (overLimit) return overLimit;
 
     const apiKey = resolveApiKey(request);
-    const model = resolveModel(request);
+    const model = await resolveModel(request);
 
     if (!apiKey) {
       return NextResponse.json(

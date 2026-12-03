@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { getAppAiModel } from "./app-settings";
 
 export interface GeminiPart {
   text?: string;
@@ -52,13 +53,24 @@ const DEPRECATED_MODELS = new Set([
 
 export const DEFAULT_GEMINI_MODEL = "gemini-flash-lite-latest";
 
-export function resolveModel(request: Request): string {
-  const headerModel = request.headers.get("x-gemini-model")?.trim();
-  if (headerModel && !DEPRECATED_MODELS.has(headerModel)) return headerModel;
+/** The GEMINI_MODEL server secret, or the built-in default. */
+export function serverDefaultModel(): string {
   const cfEnv = env as unknown as Record<string, string | undefined>;
   const envModel = cfEnv?.GEMINI_MODEL?.trim() || process.env.GEMINI_MODEL?.trim();
   if (envModel && !DEPRECATED_MODELS.has(envModel)) return envModel;
   return DEFAULT_GEMINI_MODEL;
+}
+
+/**
+ * The model every AI request uses: the one the Owner picked in Settings
+ * (stored server-side), else GEMINI_MODEL, else the built-in default.
+ * Request headers are deliberately ignored, so no member can switch the
+ * shared key onto a different (pricier, lower-quota) model.
+ */
+export async function resolveModel(_request?: Request): Promise<string> {
+  const appModel = await getAppAiModel();
+  if (appModel && !DEPRECATED_MODELS.has(appModel)) return appModel;
+  return serverDefaultModel();
 }
 
 const FALLBACK_MODELS = [

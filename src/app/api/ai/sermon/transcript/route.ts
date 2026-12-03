@@ -53,7 +53,7 @@ export async function POST(request: Request) {
 
     const transcript = await callGemini<string>({
       apiKey,
-      model: resolveModel(request),
+      model: await resolveModel(request),
       // Required on every AI route (AGENTS.md); the prompt below keeps the
       // transcript faithful to the speaker rather than corrected toward it.
       systemInstruction: await buildEffectiveTheologySystemInstruction("sermon"),
