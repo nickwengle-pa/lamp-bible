@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   X,
   KeyRound,
@@ -18,10 +18,12 @@ import {
   BookOpen,
   Trash2,
   PlayCircle,
+  Smartphone,
 } from "lucide-react";
 import { AppSettings, StudyNote, UserProfile } from "@/lib/types";
 import { BIBLE_TRANSLATIONS } from "@/lib/bible-books";
 import { aiHeaders } from "@/lib/client-api";
+import { detectInstallPlatform, isStandalone } from "@/lib/install-prompt";
 
 interface SettingsModalProps {
   open: boolean;
@@ -41,6 +43,8 @@ interface SettingsModalProps {
   ) => void;
   onMembersChanged?: (members: UserProfile[]) => void;
   onOpenGuide?: () => void;
+  /** Reopens the Add to Home Screen sheet (shown on phones not yet running Lamp from the Home Screen). */
+  onOpenInstall?: () => void;
   onSignOut?: () => void;
   serverConfig?: {
     hasServerGeminiKey: boolean;
@@ -69,10 +73,15 @@ export default function SettingsModal({
   onProfileUpdated,
   onMembersChanged,
   onOpenGuide,
+  onOpenInstall,
   onSignOut,
   serverConfig,
 }: SettingsModalProps) {
   const [draft, setDraft] = useState<AppSettings>(settings);
+  const [canInstall, setCanInstall] = useState(false);
+  useEffect(() => {
+    if (open) setCanInstall(!isStandalone() && detectInstallPlatform() !== "other");
+  }, [open]);
   const [accountBusy, setAccountBusy] = useState<"signout-all" | "delete" | null>(null);
   const [accountError, setAccountError] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -739,6 +748,31 @@ export default function SettingsModal({
               >
                 <PlayCircle className="w-3.5 h-3.5" />
                 Watch Guide
+              </button>
+            </div>
+          )}
+
+          {/* Add to Home Screen (phones and tablets not already running from the Home Screen) */}
+          {onOpenInstall && canInstall && (
+            <div className="rounded-2xl bg-[#FAF7F2] dark:bg-[#171411] border border-[#E6DCCB] dark:border-[#2F2A24] p-4 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-[#1C1917] dark:text-[#F5F0E8] flex items-center gap-1.5">
+                  <Smartphone className="w-4 h-4 text-[#9A6B24] dark:text-[#DFB164]" />
+                  Add Lamp to Your Home Screen
+                </p>
+                <p className="text-xs text-[#6B635B] dark:text-[#BDB4AA] mt-0.5">
+                  Open your Bible with one tap, full screen
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenInstall();
+                }}
+                className="px-3.5 py-2 rounded-xl bg-[#1C1917] hover:bg-[#2E2924] text-[#FAF7F2] dark:bg-[#DFB164] dark:hover:bg-[#E8C27F] dark:text-[#141210] text-xs font-semibold shrink-0 transition"
+              >
+                Show Me How
               </button>
             </div>
           )}

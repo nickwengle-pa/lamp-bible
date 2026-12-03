@@ -47,9 +47,12 @@ import PlansView from "./PlansView";
 import { PLAN_DEFINITIONS, getPlanDefinition } from "@/lib/plans/registry";
 import SettingsModal from "./SettingsModal";
 import OnboardingGuideModal from "./OnboardingGuideModal";
+import InstallAppSheet from "./InstallAppSheet";
+import { rememberInstallChoice, shouldOfferInstall } from "@/lib/install-prompt";
 import AuthScreen from "./AuthScreen";
+import LaunchSplash from "./LaunchSplash";
 import VerseSearchModal from "./VerseSearchModal";
-import { LampMark, LampTitleLockup } from "./LampBrand";
+import { LampTitleLockup } from "./LampBrand";
 
 type ActiveTab =
   | "library"
@@ -85,6 +88,7 @@ export default function VesselApp() {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [installOpen, setInstallOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
@@ -194,6 +198,7 @@ export default function VesselApp() {
 
   // Scope browser settings & API credentials strictly to the signed-in account
   useEffect(() => {
+    let installTimer: number | undefined;
     if (user) {
       const scoped = loadSettings(user.id, user.role);
       setSettings(scoped);
@@ -227,6 +232,9 @@ export default function VesselApp() {
         const seenKey = `lamp_guide_seen_v1_${user.id}`;
         if (!window.localStorage.getItem(seenKey)) {
           setGuideOpen(true);
+        } else if (shouldOfferInstall()) {
+          // Guide already seen on this device: offer the Home Screen once, after the page settles
+          installTimer = window.setTimeout(() => setInstallOpen(true), 1200);
         }
       } catch {
         // ignore storage errors
@@ -236,7 +244,11 @@ export default function VesselApp() {
       setSettings({ ...DEFAULT_SETTINGS, theme });
       document.documentElement.classList.toggle("dark", theme === "dark");
       setGuideOpen(false);
+      setInstallOpen(false);
     }
+    return () => {
+      if (installTimer) window.clearTimeout(installTimer);
+    };
   }, [user?.id, user?.role]);
 
   const handleCloseGuide = useCallback(() => {
@@ -248,7 +260,16 @@ export default function VesselApp() {
         // ignore
       }
     }
+    // First login: once the guide is closed, offer to put Lamp on the Home Screen
+    if (shouldOfferInstall()) {
+      window.setTimeout(() => setInstallOpen(true), 350);
+    }
   }, [user]);
+
+  const handleCloseInstall = useCallback((result: "dismissed" | "installed") => {
+    setInstallOpen(false);
+    rememberInstallChoice(result);
+  }, []);
 
   const refreshAuth = useCallback(async () => {
     try {
@@ -604,9 +625,7 @@ export default function VesselApp() {
 
   if (checkingAuth) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FAF7F2] dark:bg-[#141210]">
-        <LampMark className="w-12 h-10 text-[#1C1917] dark:text-[#F5F0E8] animate-pulse" />
-      </div>
+      <LaunchSplash />
     );
   }
 
@@ -1116,6 +1135,7 @@ export default function VesselApp() {
         }}
         onMembersChanged={(nextMembers) => setMembers(nextMembers)}
         onOpenGuide={() => setGuideOpen(true)}
+        onOpenInstall={() => setInstallOpen(true)}
         onSignOut={handleSignOut}
         serverConfig={serverConfig}
       />
@@ -1154,6 +1174,9 @@ export default function VesselApp() {
           if (tab === "library") setSelectedNoteId(null);
         }}
       />
+
+      {/* One-time "Add to Home Screen" invitation on phones */}
+      <InstallAppSheet open={installOpen && !guideOpen} onClose={handleCloseInstall} />
     </div>
   );
 }
