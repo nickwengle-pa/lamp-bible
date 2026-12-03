@@ -4,8 +4,8 @@
   "description": "Your word is a lamp to my feet (Psalm 119:105). AI-powered Bible reader, Hebrew & Greek word studies, live sermon recording, YouTube summarizer, and scripture scanner.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#181512",
-  "theme_color": "#181512",
+  "background_color": "#FAF7F2",
+  "theme_color": "#FAF7F2",
   "icons": [
     {
       "src": "/icon-192.png?v=3",

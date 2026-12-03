@@ -346,3 +346,54 @@
   --advent-green: #7e8a57;
   --advent-berry: #b8584a;
 }
+
+/* Add to Home Screen sheet and the launch splash */
+@keyframes lamp-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes lamp-sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes lamp-splash-glow {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.lamp-fade-in {
+  animation: lamp-fade-in 180ms ease-out both;
+}
+
+.lamp-sheet-up {
+  animation: lamp-sheet-up 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.lamp-splash-flame {
+  animation: lamp-splash-glow 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lamp-fade-in,
+  .lamp-sheet-up,
+  .lamp-splash-flame {
+    animation: none;
+  }
+}
