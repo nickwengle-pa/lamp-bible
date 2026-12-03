@@ -19,6 +19,7 @@ import {
   RefreshCw,
   CalendarCheck,
   Search,
+  Sparkles,
 } from "lucide-react";
 import {
   AppSettings,
@@ -41,6 +42,7 @@ import YouTubeSummarizerView from "./YouTubeSummarizerView";
 import BibleReaderView from "./BibleReaderView";
 import ScriptureScannerView from "./ScriptureScannerView";
 import WordStudyView from "./WordStudyView";
+import GuidedStudyView from "./GuidedStudyView";
 import AdventView from "./AdventView";
 import ResilienceView from "./ResilienceView";
 import PlansView from "./PlansView";
@@ -58,6 +60,7 @@ type ActiveTab =
   | "library"
   | "plans"
   | "words"
+  | "guided"
   | "record"
   | "youtube"
   | "bible"
@@ -76,7 +79,8 @@ const NAV_ITEMS: {
     shortLabel: "Plans",
     icon: CalendarCheck,
   },
-  { id: "words", label: "Word & Guided Study", shortLabel: "Words", icon: Languages },
+  { id: "words", label: "Word Study", shortLabel: "Words", icon: Languages },
+  { id: "guided", label: "Guided Study", shortLabel: "Guided", icon: Sparkles },
   { id: "bible", label: "Bible Reader", shortLabel: "Bible", icon: BookOpen },
   { id: "record", label: "Record Sermon", shortLabel: "Record", icon: Mic },
   { id: "youtube", label: "YouTube Study", shortLabel: "YouTube", icon: Youtube },
@@ -1020,6 +1024,13 @@ export default function VesselApp() {
             <WordStudyView
               settings={effectiveSettings}
               onOpenScripture={handleOpenScripture}
+              onNoteCreated={handleNoteCreated}
+            />
+          )}
+
+          {activeTab === "guided" && (
+            <GuidedStudyView
+              settings={effectiveSettings}
               onNoteCreated={handleNoteCreated}
             />
           )}
