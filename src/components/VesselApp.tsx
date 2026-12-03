@@ -18,6 +18,7 @@ import {
   LogOut,
   RefreshCw,
   CalendarCheck,
+  Search,
 } from "lucide-react";
 import {
   AppSettings,
@@ -47,6 +48,7 @@ import { PLAN_DEFINITIONS, getPlanDefinition } from "@/lib/plans/registry";
 import SettingsModal from "./SettingsModal";
 import OnboardingGuideModal from "./OnboardingGuideModal";
 import AuthScreen from "./AuthScreen";
+import VerseSearchModal from "./VerseSearchModal";
 import { LampMark, LampTitleLockup } from "./LampBrand";
 
 type ActiveTab =
@@ -84,6 +86,7 @@ export default function VesselApp() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const [notes, setNotes] = useState<StudyNote[]>([]);
   const [loadingNotes, setLoadingNotes] = useState(true);
@@ -578,6 +581,27 @@ export default function VesselApp() {
     setActiveTab("library");
   };
 
+  const closeSearch = useCallback(() => setSearchOpen(false), []);
+
+  // Ctrl/Cmd+K or "/" opens verse search from anywhere (except while typing)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const typing =
+        !!target &&
+        (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+      if ((e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        setSearchOpen(true);
+      } else if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   if (checkingAuth) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#FAF7F2] dark:bg-[#141210]">
@@ -613,6 +637,16 @@ export default function VesselApp() {
           <div className="px-1.5 mb-8">
             <LampTitleLockup size="md" subtitle="Bible study and word notes" />
           </div>
+
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            className="w-full mb-4 flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#FDFCFA] dark:bg-[#141210] border border-[#E6DCCB] dark:border-[#2F2A24] text-sm text-[#786F66] dark:text-[#9C9288] hover:border-[#B88435] transition"
+          >
+            <Search className="w-4 h-4 text-[#9A6B24] dark:text-[#DFB164]" />
+            <span className="flex-1 text-left">Search verses</span>
+            <kbd className="text-[10px] font-sans px-1.5 py-0.5 rounded border border-[#E6DCCB] dark:border-[#2F2A24]">/</kbd>
+          </button>
 
           {/* Nav Links */}
           <nav className="space-y-1">
@@ -747,6 +781,14 @@ export default function VesselApp() {
         </button>
 
         <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            className="p-2 rounded-xl text-[#1C1917] dark:text-[#F5F0E8] hover:bg-[#F2ECE1] dark:hover:bg-[#25201B]"
+            aria-label="Search verses"
+          >
+            <Search className="w-5 h-5" />
+          </button>
           <button
             onClick={toggleTheme}
             className="p-2 rounded-xl text-[#6B635B] dark:text-[#A39A90] hover:bg-[#F2ECE1] dark:hover:bg-[#25201B]"
@@ -1096,6 +1138,12 @@ export default function VesselApp() {
           </div>
         </div>
       )}
+
+      <VerseSearchModal
+        open={searchOpen}
+        onClose={closeSearch}
+        onOpenReference={(ref) => handleOpenScripture(ref)}
+      />
 
       {/* Interactive First-Login & Settings Beginner's Guide */}
       <OnboardingGuideModal
