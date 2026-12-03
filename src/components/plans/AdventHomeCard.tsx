@@ -145,7 +145,7 @@ export default function AdventHomeCard({ now, onOpen }: AdventHomeCardProps) {
     >
       <WreathDrawing litCount={view.litCount} />
       <div className="min-w-0 flex-1">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-[#6E4F80] dark:text-[#C7AED6]">
+        <p className="text-[11px] font-medium text-[#6E4F80] dark:text-[#C7AED6]">
           {view.eyebrow}
         </p>
         <p className="font-serif text-[15px] sm:text-base font-semibold text-[#1C1917] dark:text-[#F5F0E8] leading-snug mt-0.5 line-clamp-2">

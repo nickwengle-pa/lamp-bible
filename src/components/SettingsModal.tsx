@@ -180,7 +180,7 @@ export default function SettingsModal({
       };
       if (res.ok && data.user) {
         onProfileUpdated?.(data.user, undefined, data.theologyNotes ?? theologyDraft);
-        setTheologyMsg("Church doctrinal guardrails saved to Cloudflare!");
+        setTheologyMsg("Statement of faith saved");
       } else {
         setTheologyMsg(data.error || "Could not save theology settings.");
       }
@@ -210,7 +210,7 @@ export default function SettingsModal({
       };
       if (res.ok && data.user) {
         onProfileUpdated?.(data.user, data.inviteCode);
-        setProfileMsg("Profile saved!");
+        setProfileMsg("Profile saved");
       } else {
         setProfileMsg(data.error || "Could not update profile.");
       }
@@ -350,7 +350,7 @@ export default function SettingsModal({
                     <p className="text-sm font-semibold truncate flex items-center gap-1.5">
                       {user.displayName}
                       {user.role === "admin" && (
-                        <span className="px-1.5 py-0.5 rounded-md bg-[#F7EAD0] dark:bg-[#3A2D1B] text-[#7B531A] dark:text-[#DFB164] text-[10px] font-bold">
+                        <span className="px-1.5 py-0.5 rounded-md bg-[#F7EAD0] dark:bg-[#3A2D1B] text-[#7B531A] dark:text-[#DFB164] text-[10px] font-semibold">
                           Owner
                         </span>
                       )}
@@ -433,7 +433,7 @@ export default function SettingsModal({
                               <p className="text-xs font-semibold truncate text-[#1C1917] dark:text-[#EAE3D8] flex items-center gap-1.5">
                                 <span className="truncate">{m.displayName}</span>
                                 <span
-                                  className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
+                                  className={`px-1.5 py-0.5 rounded text-[11px] font-medium ${
                                     m.role === "admin"
                                       ? "bg-[#F7EAD0] text-[#7B531A] dark:bg-[#3A2D1B] dark:text-[#DFB164]"
                                       : "bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300"

@@ -106,7 +106,7 @@ const SLIDES: GuideSlide[] = [
       "Record a full Sunday message with Screen Wake Lock, optional live captions, and timestamped notes — even while flipping over to the Bible tab to read along.",
     exampleLabel: "Try This Example",
     exampleText:
-      "Tap Record → Start Live Recording during church, tap Drop Timestamp when a quote stands out, or flip to Bible to highlight a passage (your mic keeps recording in the background!). When finished, tap Structure with Lamp AI.",
+      "Tap Record → Start Live Recording during church, tap Drop Timestamp when a quote stands out, or flip to Bible to highlight a passage (your mic keeps recording in the background!). When finished, tap Make study notes.",
     tryTab: "record",
     tryLabel: "Open Sermon Recorder",
   },
@@ -143,7 +143,7 @@ function SlideVisual({ slideId }: { slideId: string }) {
     case "welcome":
       return (
         <div className="rounded-2xl bg-gradient-to-br from-[#FAF4E8] via-[#FDFCFA] to-[#F3E5C8]/60 dark:from-[#241E16] dark:via-[#1B1815] dark:to-[#2B2216] border border-[#E6D5B5] dark:border-[#3E3220] p-5 flex flex-col items-center text-center gap-3">
-          <LampTitleLockup size="md" subtitle="PSALM 119:105" />
+          <LampTitleLockup size="md" subtitle="Psalm 119:105" />
           <p className="font-serif italic text-xs sm:text-sm text-[#5F4E37] dark:text-[#D9C6A5] max-w-sm">
             &ldquo;Your word is a lamp to my feet and a light to my path.&rdquo;
           </p>
@@ -183,7 +183,7 @@ function SlideVisual({ slideId }: { slideId: string }) {
           </div>
           <div className="font-serif text-sm leading-relaxed space-y-1.5">
             <p>
-              <sup className="font-sans text-[10px] font-bold text-[#9A6B24] dark:text-[#DFB164] mr-1 inline-flex items-center gap-0.5">
+              <sup className="font-sans text-[10px] font-semibold text-[#9A6B24] dark:text-[#DFB164] mr-1 inline-flex items-center gap-0.5">
                 1
                 <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-500 inline" />
                 <Bookmark className="w-2.5 h-2.5 fill-emerald-500 text-emerald-600 inline" />
@@ -218,7 +218,7 @@ function SlideVisual({ slideId }: { slideId: string }) {
             <div className="text-left">
               <div className="flex items-center gap-2">
                 <span className="font-serif text-2xl font-semibold">Λόγος</span>
-                <span className="px-2 py-0.5 rounded-md bg-[#F7EAD0] dark:bg-[#3A2D1B] text-[#7B531A] dark:text-[#DFB164] font-mono text-[10px] font-bold">
+                <span className="px-2 py-0.5 rounded-md bg-[#F7EAD0] dark:bg-[#3A2D1B] text-[#7B531A] dark:text-[#DFB164] font-mono text-[10px] font-semibold">
                   G3056
                 </span>
               </div>
@@ -482,7 +482,7 @@ export default function OnboardingGuideModal({
 
         {/* Header */}
         <div className="px-5 py-3 bg-[#FAF4E8] dark:bg-[#251E15] border-b border-[#E9D7B6] dark:border-[#3C301E] flex items-center justify-between gap-2 shrink-0">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164]">
+          <span className="text-[11px] font-medium text-[#9A6B24] dark:text-[#DFB164]">
             {current.badge}
           </span>
           <div className="flex items-center gap-1.5">
@@ -539,7 +539,7 @@ export default function OnboardingGuideModal({
 
           {/* Concrete Real-World Example Box */}
           <div className="rounded-2xl bg-[#FAF7F2] dark:bg-[#141210] border border-[#E6DCCB] dark:border-[#2F2A24] p-4 space-y-1">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164] flex items-center gap-1.5">
+            <p className="text-[11px] font-medium text-[#9A6B24] dark:text-[#DFB164] flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5" />
               {current.exampleLabel}
             </p>

@@ -310,7 +310,7 @@ export default function ResilienceView({
   const card =
     "rounded-2xl p-4 bg-[#FDFCFA] dark:bg-[#1D1A17] border border-[#E6DCCB] dark:border-[#2C2620]";
   const tag =
-    "text-[11px] font-bold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164]";
+    "text-[11px] font-semibold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164]";
   const checkbox =
     "mt-0.5 h-5 w-5 shrink-0 rounded-md accent-[#9A6B24] disabled:opacity-60";
   const textInput =

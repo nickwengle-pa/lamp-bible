@@ -189,14 +189,11 @@ export default function ScriptureScannerView({
   return (
     <div className="max-w-4xl mx-auto pb-16 space-y-6">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#9A6B24] dark:text-[#DFB164]">
-          Optical Passage Lookup
-        </p>
-        <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight mt-1">
-          Instant Scripture Scanner
+        <h1 className="font-serif text-3xl sm:text-4xl font-medium tracking-tight">
+          Scan a printed page
         </h1>
         <p className="text-sm text-[#6B635B] dark:text-[#A39A90] mt-1">
-          Point your camera at a printed Bible page or upload a photo — Lamp identifies the exact passage, opens it in the Bible Reader, and unpacks its context.
+          Point your camera at a Bible page or upload a photo. Lamp finds the passage, opens it in the reader and explains its context.
         </p>
       </div>
 
@@ -341,8 +338,8 @@ export default function ScriptureScannerView({
         <div className="rounded-3xl bg-[#FDFCFA] dark:bg-[#1D1A17] border border-[#DFC9A3] dark:border-[#4A3A22] p-6 sm:p-8 shadow-md space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#EFE8DC] dark:border-[#2A2520]">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                Passage Recognized
+              <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                Passage found
               </p>
               <h2 className="font-serif text-2xl sm:text-3xl font-semibold mt-0.5">
                 {result.detectedReference}
@@ -383,7 +380,7 @@ export default function ScriptureScannerView({
 
           <div className="grid md:grid-cols-2 gap-5 text-sm">
             <div className="p-4 rounded-2xl bg-[#FAF7F2] dark:bg-[#141210] border border-[#EBE2D3] dark:border-[#2C2721]">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164] mb-1.5">
+              <h3 className="text-xs font-medium text-[#9A6B24] dark:text-[#DFB164] mb-1.5">
                 Summary
               </h3>
               <p className="leading-relaxed text-[#3F3A35] dark:text-[#D5CDC2]">
@@ -391,8 +388,8 @@ export default function ScriptureScannerView({
               </p>
             </div>
             <div className="p-4 rounded-2xl bg-[#FAF7F2] dark:bg-[#141210] border border-[#EBE2D3] dark:border-[#2C2721]">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164] mb-1.5">
-                Historical Background
+              <h3 className="text-xs font-medium text-[#9A6B24] dark:text-[#DFB164] mb-1.5">
+                Historical background
               </h3>
               <p className="leading-relaxed text-[#3F3A35] dark:text-[#D5CDC2]">
                 {result.historicalContext}
@@ -402,13 +399,13 @@ export default function ScriptureScannerView({
 
           {result.actionableTakeaways.length > 0 && (
             <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6B635B] dark:text-[#A39A90] mb-2">
-                Actionable Takeaways
+              <h3 className="text-xs font-medium text-[#6B635B] dark:text-[#A39A90] mb-2">
+                Takeaways
               </h3>
               <ul className="space-y-1.5 text-sm text-[#3F3A35] dark:text-[#D5CDC2]">
                 {result.actionableTakeaways.map((t, i) => (
                   <li key={i} className="flex gap-2">
-                    <span className="text-[#9A6B24] font-bold">•</span>
+                    <span className="text-[#9A6B24] font-semibold">•</span>
                     <span>{t}</span>
                   </li>
                 ))}

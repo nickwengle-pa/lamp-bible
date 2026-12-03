@@ -219,14 +219,11 @@ export default function YouTubeSummarizerView({
   return (
     <div className="max-w-3xl mx-auto pb-16 space-y-6">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#9A6B24] dark:text-[#DFB164]">
-          Online Teaching Digest
-        </p>
-        <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight mt-1">
-          YouTube Sermon Summarizer
+        <h1 className="font-serif text-3xl sm:text-4xl font-medium tracking-tight">
+          Study a YouTube sermon
         </h1>
         <p className="text-sm text-[#6B635B] dark:text-[#A39A90] mt-1">
-          Missed Sunday service or watching a Bible lecture online? Paste any YouTube link, optionally pick the sermon time frame to skip worship &amp; announcements, and generate a structured study guide.
+          Paste a YouTube link to a sermon or Bible teaching. Set a time frame to skip worship and announcements, and Lamp writes a study guide.
         </p>
       </div>
 
@@ -253,8 +250,8 @@ export default function YouTubeSummarizerView({
         className="rounded-3xl bg-[#FDFCFA] dark:bg-[#1D1A17] border border-[#E6DCCB] dark:border-[#2F2A24] p-5 sm:p-8 shadow-sm space-y-5"
       >
         <div>
-          <label className="text-xs font-semibold uppercase tracking-wider text-[#6B635B] dark:text-[#A39A90] block mb-2">
-            YouTube Sermon or Bible Study URL
+          <label className="text-xs font-medium text-[#6B635B] dark:text-[#A39A90] block mb-2">
+            YouTube link
           </label>
           <div className="relative">
             <Link2 className="w-4 h-4 text-[#8C8278] absolute left-4 top-1/2 -translate-y-1/2" />
@@ -329,8 +326,8 @@ export default function YouTubeSummarizerView({
             {/* Clickable Video Chapters if present in description */}
             {preview.chapters && preview.chapters.length > 0 && (
               <div className="pt-2 border-t border-[#EBE2D3] dark:border-[#2A2520]">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164] mb-1.5">
-                  Detected Chapters (Tap to set Sermon Start):
+                <p className="text-[11px] font-medium text-[#9A6B24] dark:text-[#DFB164] mb-1.5">
+                  Chapters, tap to set the sermon start
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {preview.chapters.map((ch, idx) => {
@@ -363,9 +360,9 @@ export default function YouTubeSummarizerView({
         {/* Sermon Time Frame Selector (Skip Worship / Announcements) */}
         <div className="rounded-2xl bg-[#FAF7F2] dark:bg-[#141210] border border-[#E6DCCB] dark:border-[#2F2A24] p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164]">
+            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#9A6B24] dark:text-[#DFB164]">
               <Scissors className="w-3.5 h-3.5" />
-              Sermon Time Frame (Optional)
+              Sermon time frame, optional
             </div>
             {(startTime || endTime) && (
               <button
@@ -428,8 +425,8 @@ export default function YouTubeSummarizerView({
           {/* Quick Skip Presets for long church livestreams */}
           {(!preview?.durationSeconds || preview.durationSeconds >= 2400) && (
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#786F66] dark:text-[#9C9288] mr-0.5">
-                Quick Skip:
+              <span className="text-[11px] font-medium text-[#786F66] dark:text-[#9C9288] mr-0.5">
+                Quick skip
               </span>
               {[
                 { label: "Skip 20m", start: "20:00", end: "" },

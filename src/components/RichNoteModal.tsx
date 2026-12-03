@@ -581,9 +581,9 @@ export default function RichNoteModal({
         {/* Stacked Modal Header */}
         <div className="px-4 sm:px-5 py-3.5 bg-[#FAF4E8] dark:bg-[#251E15] border-b border-[#E9D7B6] dark:border-[#3C301E] flex items-start justify-between gap-3 shrink-0">
           <div className="min-w-0">
-            <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-[#9A6B24] dark:text-[#DFB164]">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#9A6B24] dark:text-[#DFB164]">
               <PenLine className="w-3.5 h-3.5" />
-              Lamp Note Studio
+              Note editor
             </div>
             <h3 className="font-serif text-lg sm:text-xl font-semibold text-[#1C1917] dark:text-[#F5F0E8] truncate mt-0.5">
               {title}
@@ -925,8 +925,8 @@ export default function RichNoteModal({
           {/* Expandable Font Color Swatch Tray */}
           {activeTray === "ink" && (
             <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-[#EBE2D3] dark:border-[#2C2721]">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6B635B] dark:text-[#A39A90] mr-1">
-                Font Color:
+              <span className="text-[11px] font-medium text-[#6B635B] dark:text-[#A39A90] mr-1">
+                Ink
               </span>
               {NOTE_INK_COLORS.map((c) => (
                 <button
@@ -964,8 +964,8 @@ export default function RichNoteModal({
           {/* Expandable Text Highlight Swatch Tray */}
           {activeTray === "highlight" && (
             <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-[#EBE2D3] dark:border-[#2C2721]">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6B635B] dark:text-[#A39A90] mr-1">
-                Text Marker:
+              <span className="text-[11px] font-medium text-[#6B635B] dark:text-[#A39A90] mr-1">
+                Marker
               </span>
               {NOTE_TEXT_HIGHLIGHTS.map((h) => (
                 <button
@@ -1057,9 +1057,9 @@ export default function RichNoteModal({
         {/* Live Detected Scripture Links Bar */}
         {detectedRefs.length > 0 && (
           <div className="px-4 sm:px-5 py-2 bg-[#FAF4E8]/85 dark:bg-[#211B14] border-t border-[#E9D7B6] dark:border-[#3A2E1E] flex flex-wrap items-center gap-1.5 shrink-0">
-            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164] mr-0.5">
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#9A6B24] dark:text-[#DFB164] mr-0.5">
               <BookOpen className="w-3 h-3" />
-              Scripture Links:
+              Scripture links
             </span>
             {detectedRefs.map((ref) => (
               <button

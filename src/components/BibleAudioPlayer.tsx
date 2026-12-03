@@ -736,7 +736,7 @@ export default function BibleAudioPlayer({
           {mode === "studio" ? (
             <>
               <RotateCcw className="w-4 h-4" />
-              <span className="text-[10px] font-bold hidden sm:inline">15</span>
+              <span className="text-[10px] font-semibold hidden sm:inline">15</span>
             </>
           ) : (
             <SkipBack className="w-4 h-4" />
@@ -780,7 +780,7 @@ export default function BibleAudioPlayer({
           {mode === "studio" ? (
             <>
               <RotateCw className="w-4 h-4" />
-              <span className="text-[10px] font-bold hidden sm:inline">15</span>
+              <span className="text-[10px] font-semibold hidden sm:inline">15</span>
             </>
           ) : (
             <SkipForward className="w-4 h-4" />
@@ -928,7 +928,7 @@ export default function BibleAudioPlayer({
                         key={t}
                         type="button"
                         onClick={() => handleSwitchStudioTranslation(t)}
-                        className="px-1.5 py-0.5 rounded-md bg-white/90 dark:bg-[#17130E] border border-[#DFC9A3] dark:border-[#4A3A22] hover:border-[#9A6B24] font-semibold text-[#7B531A] dark:text-[#DFB164] uppercase transition"
+                        className="px-1.5 py-0.5 rounded-md bg-white/90 dark:bg-[#17130E] border border-[#DFC9A3] dark:border-[#4A3A22] hover:border-[#9A6B24] font-medium text-[#7B531A] dark:text-[#DFB164] transition"
                       >
                         {t}
                       </button>

@@ -459,7 +459,7 @@ function AdventChapterThreshold({
               className="w-1.5 h-1.5 rotate-45 shrink-0"
               aria-hidden="true"
             />
-            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#9A6B24] dark:text-[#EFD091]">
+            <span className="text-[11px] font-medium text-[#9A6B24] dark:text-[#EFD091]">
               {meta.kicker}
             </span>
           </div>
@@ -884,17 +884,17 @@ export default function AdventView({
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <span
               style={{ backgroundColor: dayCandle.badgeColor }}
-              className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider text-white shadow-sm"
+              className="px-2.5 py-0.5 rounded-full text-[11px] font-medium text-white shadow-sm"
             >
               {dayCandle.id === "christ"
                 ? "Christmas"
                 : `${dayCandle.theme}`}
             </span>
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#6B635B] dark:text-[#B5ABA0]">
+            <span className="text-xs font-medium text-[#6B635B] dark:text-[#B5ABA0]">
               {selectedDay.dateLabel}
             </span>
             {selectedDay.isToday && (
-              <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-[#9A6B24] dark:text-[#F5C26B] text-[10px] font-bold uppercase tracking-wider">
+              <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-[#9A6B24] dark:text-[#F5C26B] text-[11px] font-medium">
                 Today
               </span>
             )}
@@ -944,7 +944,7 @@ export default function AdventView({
           <div className="rounded-2xl p-3.5 bg-gradient-to-br from-[#231A12] via-[#2F2114] to-[#1D150F] border border-[#DFB164]/45 text-[#FAF7F2] shadow-sm">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#F2CA7E]">
+                <p className="text-[11px] font-medium text-[#F2CA7E]">
                   {dayCandle.traditionalName} · Wreath Ceremony
                 </p>
                 <p className="text-xs text-[#EDE2CE] mt-1 leading-relaxed">
@@ -955,7 +955,7 @@ export default function AdventView({
                 type="button"
                 onClick={() => handleToggleCandle(dayCandle.id)}
                 disabled={!progressReady}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 inline-flex items-center gap-1.5 transition disabled:opacity-60 ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 inline-flex items-center gap-1.5 transition disabled:opacity-60 ${
                   isDayCandleLit
                     ? "bg-[#DFB164] text-[#141210] shadow-sm"
                     : "bg-[#F59E0B] hover:bg-[#D97706] text-[#141210] shadow-md"
@@ -971,7 +971,7 @@ export default function AdventView({
         {/* Warm Parchment Scripture Card + 1-Tap Open in Bible Reader */}
         <div className="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-[#F8F1E3] to-[#EFE3CB] dark:from-[#241E17] dark:to-[#1B1611] border border-[#DFCCA8] dark:border-[#3D3122]">
           <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#7A541E] dark:text-[#DFB164]">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#7A541E] dark:text-[#DFB164]">
               <BookOpen className="w-3.5 h-3.5" />
               <span>Scripture · {selectedDay.scriptureRef}</span>
             </span>
@@ -998,7 +998,7 @@ export default function AdventView({
 
         {/* Devotional Reflection */}
         <div className="space-y-2">
-          <h4 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#8C7A65] dark:text-[#A89B8C]">
+          <h4 className="text-[11px] font-medium text-[#8C7A65] dark:text-[#A89B8C]">
             Reflection
           </h4>
           <p className="text-sm sm:text-[15px] leading-relaxed text-[#2E2924] dark:text-[#E7DFD3]">
@@ -1011,7 +1011,7 @@ export default function AdventView({
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-indigo-700 dark:text-indigo-300">
+                <span className="text-[11px] font-medium text-indigo-700 dark:text-indigo-300">
                   {selectedDay.wordGem.language} Word Gem
                 </span>
                 <span className="px-1.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-800 dark:text-indigo-200 text-[10px] font-mono font-semibold">
@@ -1054,7 +1054,7 @@ export default function AdventView({
         {/* Prayer & Today's Walk Step */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="rounded-2xl p-3.5 bg-[#FAF7F2] dark:bg-[#161310] border border-[#E6DCCB] dark:border-[#2C2620]">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164]">
+            <p className="text-[11px] font-medium text-[#9A6B24] dark:text-[#DFB164]">
               Prayer
             </p>
             <p className="font-serif italic text-xs sm:text-[13px] leading-relaxed text-[#3B342E] dark:text-[#DED5C8] mt-1.5">
@@ -1063,9 +1063,9 @@ export default function AdventView({
           </div>
 
           <div className="rounded-2xl p-3.5 bg-[#FAF7F2] dark:bg-[#161310] border border-[#E6DCCB] dark:border-[#2C2620]">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
+            <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
               <Compass className="w-3.5 h-3.5" />
-              <span>Today&apos;s Walk Step</span>
+              <span>Today&apos;s walk step</span>
             </p>
             <p className="text-xs sm:text-[13px] leading-relaxed text-[#3B342E] dark:text-[#DED5C8] mt-1.5">
               {selectedDay.walkStep}
@@ -1106,7 +1106,7 @@ export default function AdventView({
             type="button"
             onClick={() => handleToggleDayComplete(selectedDay)}
             disabled={!progressReady}
-            className={`flex-1 py-3 px-4 rounded-full text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm active:scale-[0.99] transition disabled:opacity-60 ${
+            className={`flex-1 py-3 px-4 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-sm active:scale-[0.99] transition disabled:opacity-60 ${
               isCompleted
                 ? "bg-[#5D5037] hover:bg-[#4E432D] text-[#FAF7F2] border border-[#DFB164]/60"
                 : "bg-[#EFD091] hover:bg-[#E6C176] text-[#1C1610]"
@@ -1200,7 +1200,7 @@ export default function AdventView({
           {/* Left / Top: Photorealistic Evergreen Wreath + 5 Interactive Candles */}
           <div className="lg:col-span-7 flex flex-col items-center">
             <div className="w-full mb-1">
-              <p className="text-[10px] sm:text-xs font-bold uppercase tracking-[0.18em] text-[#EFD091]">
+              <p className="text-[11px] sm:text-xs font-medium text-[#EFD091]">
                 Advent {activeYear} · Light in the Wait
               </p>
               <h1 className="font-serif text-2xl sm:text-3xl font-semibold tracking-tight text-[#FAF7F2] mt-0.5">
@@ -1529,7 +1529,7 @@ export default function AdventView({
             <div>
               <span
                 style={{ backgroundColor: focusedCandle.badgeColor }}
-                className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider text-white"
+                className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-medium text-white"
               >
                 {focusedCandle.id === "christ"
                   ? "Christmas Day"
@@ -1567,7 +1567,7 @@ export default function AdventView({
                 type="button"
                 onClick={() => handleToggleCandle(focusedCandle.id)}
                 disabled={!progressReady}
-                className={`w-full py-2.5 px-4 rounded-full text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition disabled:opacity-60 ${
+                className={`w-full py-2.5 px-4 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition disabled:opacity-60 ${
                   focusedCandleIsLit
                     ? "bg-[#DFB164]/20 border border-[#FDE68A]/55 text-[#FDE68A] hover:bg-[#DFB164]/30"
                     : "bg-[#EFD091] hover:bg-[#E5C075] text-[#18120B] shadow-md"
@@ -1593,7 +1593,7 @@ export default function AdventView({
       {selectedDay && (
         <div className="lg:hidden rounded-2xl p-3.5 bg-[#FDFCFA] dark:bg-[#1D1A17] border border-[#E6DCCB] dark:border-[#2F2A24] shadow-sm flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#9A6B24] dark:text-[#EFD091]">
+            <p className="text-[11px] font-medium text-[#9A6B24] dark:text-[#EFD091]">
               {selectedDay.isToday
                 ? `Today's Reading · ${selectedDay.dateLabel}`
                 : `Selected Reading · ${selectedDay.dateLabel}`}
@@ -1608,7 +1608,7 @@ export default function AdventView({
           <button
             type="button"
             onClick={() => setMobileSheetOpen(true)}
-            className="px-4 py-2 rounded-full bg-[#EFD091] text-[#1C1610] text-xs font-bold shrink-0 inline-flex items-center gap-1 shadow-sm"
+            className="px-4 py-2 rounded-full bg-[#EFD091] text-[#1C1610] text-xs font-semibold shrink-0 inline-flex items-center gap-1 shadow-sm"
           >
             <span>Open reading</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -1769,7 +1769,7 @@ export default function AdventView({
                           >
                             {/* Clean Circle Node (No Candle Flame Icons) */}
                             <span
-                              className={`mt-0.5 w-9 h-9 rounded-full shrink-0 flex items-center justify-center text-xs font-bold transition ${
+                              className={`mt-0.5 w-9 h-9 rounded-full shrink-0 flex items-center justify-center text-xs font-semibold transition ${
                                 isDone
                                   ? "bg-[#605237] text-[#FAF7F2] border border-[#DFB164]"
                                   : isCurrent
@@ -1794,7 +1794,7 @@ export default function AdventView({
                             {/* Full-Width Date Kicker, Serif Title & Scripture Reference */}
                             <span className="min-w-0 flex-1 pt-0.5">
                               <span
-                                className={`block text-[10px] font-bold uppercase tracking-[0.14em] ${
+                                className={`block text-[11px] font-medium ${
                                   isCurrent || day.isToday
                                     ? "text-[#9A6B24] dark:text-[#EFD091]"
                                     : isDone

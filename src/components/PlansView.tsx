@@ -59,14 +59,11 @@ export default function PlansView({ onOpenPlan }: PlansViewProps) {
   return (
     <div className="max-w-3xl mx-auto pb-16 space-y-4">
       <div>
-        <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#9A6B24] dark:text-[#DFB164]">
-          Reading Plans
-        </p>
-        <h1 className="font-serif text-2xl sm:text-3xl font-semibold tracking-tight text-[#1C1917] dark:text-[#FAF7F2]">
-          Walk a plan, one day at a time
+        <h1 className="font-serif text-2xl sm:text-3xl font-medium tracking-tight text-[#1C1917] dark:text-[#FAF7F2]">
+          Reading plans
         </h1>
         <p className="text-sm text-[#6B635B] dark:text-[#B5ABA0] mt-1">
-          Your progress and journal sync across your devices.
+          Walk a plan one day at a time. Your progress and journal sync across your devices.
         </p>
       </div>
 
@@ -100,7 +97,7 @@ export default function PlansView({ onOpenPlan }: PlansViewProps) {
                         {plan.title}
                       </span>
                       {isAdvent && adventInfo?.inSeason && (
-                        <span className="px-2 py-0.5 rounded-full bg-[#F59E0B]/25 border border-[#FDE68A]/45 text-[#FDE68A] text-[10px] font-bold uppercase tracking-wider">
+                        <span className="px-2 py-0.5 rounded-full bg-[#F59E0B]/25 border border-[#FDE68A]/45 text-[#FDE68A] text-[11px] font-medium">
                           In season
                         </span>
                       )}

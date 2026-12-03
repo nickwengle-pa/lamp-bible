@@ -332,11 +332,8 @@ export default function WordStudyView({
     <div className="max-w-4xl mx-auto pb-16 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#9A6B24] dark:text-[#DFB164]">
-            Original Languages & Guided Pathways
-          </p>
-          <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight mt-1">
-            Word Study & Study Builder
+          <h1 className="font-serif text-3xl sm:text-4xl font-medium tracking-tight">
+            Word study
           </h1>
         </div>
 
@@ -437,7 +434,7 @@ export default function WordStudyView({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5">
-                          <span className="px-2.5 py-0.5 rounded-lg bg-[#F7EAD0] dark:bg-[#3A2D1B] text-[#7B531A] dark:text-[#DFB164] font-mono text-xs font-bold">
+                          <span className="px-2.5 py-0.5 rounded-lg bg-[#F7EAD0] dark:bg-[#3A2D1B] text-[#7B531A] dark:text-[#DFB164] font-mono text-xs font-semibold">
                             {entry.strongs}
                           </span>
                           <span className="font-serif text-xl font-semibold">
@@ -575,23 +572,23 @@ export default function WordStudyView({
                       : currentWord.pronunciation}
                   </button>
                 </div>
-                <p className="text-sm font-semibold uppercase tracking-wider text-[#6B635B] dark:text-[#A39A90] pt-1">
+                <p className="text-sm font-medium text-[#6B635B] dark:text-[#A39A90] pt-1">
                   {currentWord.english}
                 </p>
               </div>
 
               <div className="grid sm:grid-cols-2 gap-4">
                 <div className="rounded-2xl bg-[#FAF7F2] dark:bg-[#141210] border border-[#EBE2D3] dark:border-[#2C2721] p-4">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164] mb-1.5">
-                    Biblical Meaning
+                  <h3 className="text-xs font-medium text-[#9A6B24] dark:text-[#DFB164] mb-1.5">
+                    Biblical meaning
                   </h3>
                   <p className="text-sm leading-relaxed text-[#3F3A35] dark:text-[#D5CDC2]">
                     {currentWord.summary}
                   </p>
                 </div>
                 <div className="rounded-2xl bg-[#FAF7F2] dark:bg-[#141210] border border-[#EBE2D3] dark:border-[#2C2721] p-4">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164] mb-1.5">
-                    Cultural & Historical Backdrop
+                  <h3 className="text-xs font-medium text-[#9A6B24] dark:text-[#DFB164] mb-1.5">
+                    Cultural and historical backdrop
                   </h3>
                   <p className="text-sm leading-relaxed text-[#3F3A35] dark:text-[#D5CDC2]">
                     {currentWord.culturalContext}
@@ -600,8 +597,8 @@ export default function WordStudyView({
               </div>
 
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#6B635B] dark:text-[#A39A90] mb-2">
-                  Key Verses (Tap to Read in Bible)
+                <p className="text-xs font-medium text-[#6B635B] dark:text-[#A39A90] mb-2">
+                  Key verses, tap to read
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {currentWord.keyVerses.map((ref) => (
@@ -620,7 +617,7 @@ export default function WordStudyView({
               {/* Full Strong's Lexicon Expandable */}
               {activeCardLexicon && (
                 <div className="rounded-2xl bg-[#FAF7F2] dark:bg-[#141210] border border-[#E6DCCB] dark:border-[#2F2A24] p-4 text-xs leading-relaxed text-[#3F3A35] dark:text-[#CFC5B9] space-y-1 max-h-56 overflow-y-auto">
-                  <p className="font-semibold text-[#9A6B24] dark:text-[#DFB164] uppercase tracking-wider text-[11px] mb-1">
+                  <p className="font-medium text-[#9A6B24] dark:text-[#DFB164] text-[11px] mb-1">
                     Full Strong&apos;s / BDB / Thayer&apos;s Entry ({activeCardLexicon.strongs})
                   </p>
                   {activeCardLexicon.definitionLines.slice(0, 18).map((l, i) => (
@@ -750,7 +747,7 @@ export default function WordStudyView({
 
           <div className="space-y-4">
             <div>
-              <label className="text-xs font-semibold uppercase tracking-wider text-[#6B635B] dark:text-[#A39A90] block mb-1.5">
+              <label className="text-xs font-medium text-[#6B635B] dark:text-[#A39A90] block mb-1.5">
                 {guidedMode === "passage"
                   ? "Bible Passage (e.g. John 1:1-14, Psalm 23, Romans 8)"
                   : guidedMode === "lesson"

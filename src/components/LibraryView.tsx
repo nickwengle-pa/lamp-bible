@@ -458,9 +458,9 @@ export default function LibraryView({
             {/* Summary */}
             {selectedNote.summary && (
               <section className="rounded-2xl bg-[#FAF7F2] dark:bg-[#171411] border border-[#EBE2D3] dark:border-[#2C2721] p-5">
-                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164] mb-2">
+                <div className="flex items-center gap-2 text-xs font-medium text-[#9A6B24] dark:text-[#DFB164] mb-2">
                   <Sparkles className="w-3.5 h-3.5" />
-                  Core Message
+                  Core message
                 </div>
                 <p className="font-serif text-lg leading-relaxed text-[#2C2723] dark:text-[#EAE3D8]">
                   {selectedNote.summary}
@@ -471,8 +471,8 @@ export default function LibraryView({
             {/* Referenced Scripture — Clickable to open in Bible Reader! */}
             {selectedNote.scriptureReferences.length > 0 && (
               <section>
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#6B635B] dark:text-[#A39A90] mb-3">
-                  Referenced Scripture (Tap to open in Bible Reader)
+                <h2 className="text-xs font-medium text-[#6B635B] dark:text-[#A39A90] mb-3">
+                  Referenced Scripture, tap to open
                 </h2>
                 <div className="grid sm:grid-cols-2 gap-2.5">
                   {selectedNote.scriptureReferences.map((ref, idx) => (
@@ -503,11 +503,11 @@ export default function LibraryView({
               </section>
             )}
 
-            {/* Key Themes */}
+            {/* Key themes */}
             {selectedNote.keyThemes.length > 0 && (
               <section>
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#6B635B] dark:text-[#A39A90] mb-3">
-                  Key Themes
+                <h2 className="text-xs font-medium text-[#6B635B] dark:text-[#A39A90] mb-3">
+                  Key themes
                 </h2>
                 <div className="flex flex-wrap gap-2">
                   {selectedNote.keyThemes.map((theme, idx) => (
@@ -525,8 +525,8 @@ export default function LibraryView({
             {/* Structured Outline */}
             {selectedNote.outline.length > 0 && (
               <section>
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#6B635B] dark:text-[#A39A90] mb-4">
-                  Structured Study Notes
+                <h2 className="text-xs font-medium text-[#6B635B] dark:text-[#A39A90] mb-4">
+                  Study notes
                 </h2>
                 <div className="space-y-5">
                   {selectedNote.outline.map((sec, idx) => (
@@ -554,11 +554,11 @@ export default function LibraryView({
               </section>
             )}
 
-            {/* Actionable Takeaways */}
+            {/* Takeaways */}
             {selectedNote.actionableTakeaways.length > 0 && (
               <section className="rounded-2xl bg-[#F7EAD0]/30 dark:bg-[#241E16] border border-[#E9D7B6] dark:border-[#3D3122] p-5">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164] mb-3">
-                  Actionable Takeaways
+                <h2 className="text-xs font-medium text-[#9A6B24] dark:text-[#DFB164] mb-3">
+                  Takeaways
                 </h2>
                 <div className="space-y-2.5">
                   {selectedNote.actionableTakeaways.map((item) => (
@@ -587,11 +587,11 @@ export default function LibraryView({
               </section>
             )}
 
-            {/* Reflection Questions */}
+            {/* Reflection questions */}
             {selectedNote.reflectionQuestions.length > 0 && (
               <section>
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#6B635B] dark:text-[#A39A90] mb-3">
-                  Reflection Questions
+                <h2 className="text-xs font-medium text-[#6B635B] dark:text-[#A39A90] mb-3">
+                  Reflection questions
                 </h2>
                 <ol className="space-y-2.5 list-decimal list-inside">
                   {selectedNote.reflectionQuestions.map((q, idx) => (
@@ -609,8 +609,8 @@ export default function LibraryView({
             {/* Personal Reflections & Rich Journal */}
             <section className="pt-4 border-t border-[#EFE8DC] dark:border-[#2A2520]">
               <div className="flex items-center justify-between gap-2 mb-2.5">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#6B635B] dark:text-[#A39A90]">
-                  Your Personal Reflections &amp; Journal
+                <h2 className="text-xs font-medium text-[#6B635B] dark:text-[#A39A90]">
+                  Your reflections and journal
                 </h2>
                 <button
                   type="button"
@@ -722,9 +722,9 @@ export default function LibraryView({
               <section className="pt-2 border-t border-[#EFE8DC] dark:border-[#2A2520]">
                 <button
                   onClick={() => setShowTranscript(!showTranscript)}
-                  className="flex items-center justify-between w-full py-2 text-xs font-semibold uppercase tracking-wider text-[#6B635B] dark:text-[#A39A90] hover:text-[#1C1917] dark:hover:text-[#F5F0E8]"
+                  className="flex items-center justify-between w-full py-2 text-xs font-medium text-[#6B635B] dark:text-[#A39A90] hover:text-[#1C1917] dark:hover:text-[#F5F0E8]"
                 >
-                  <span>Full Transcript</span>
+                  <span>Full transcript</span>
                   {showTranscript ? (
                     <ChevronUp className="w-4 h-4" />
                   ) : (
@@ -788,14 +788,20 @@ export default function LibraryView({
 
   return (
     <div className="max-w-5xl mx-auto pb-2 sm:pb-5 space-y-4 sm:space-y-6">
-      {/* Clean Greeting & Purpose Header */}
+      {/* Today header: the date names the context */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="font-serif text-2xl sm:text-3xl font-semibold tracking-tight text-[#1C1917] dark:text-[#F5F0E8]">
-            {firstName ? `Welcome, ${firstName}` : "Welcome to Lamp"}
+          <h1 className="font-serif text-2xl sm:text-3xl font-medium tracking-tight text-[#1C1917] dark:text-[#F5F0E8]">
+            {localNow
+              ? localNow.toLocaleDateString(undefined, {
+                  weekday: "long",
+                  month: "long",
+                  day: "numeric",
+                })
+              : "Today"}
           </h1>
-          <p className="text-xs sm:text-sm text-[#6B635B] dark:text-[#A39A90] mt-0.5">
-            Read Scripture, study Greek &amp; Hebrew, or capture sermons in one place.
+          <p className="text-sm text-[#6B635B] dark:text-[#A39A90] mt-1">
+            {firstName ? `${firstName}, read` : "Read"} Scripture, study Greek and Hebrew, or capture a sermon
           </p>
         </div>
 
@@ -803,266 +809,151 @@ export default function LibraryView({
           <button
             type="button"
             onClick={onOpenGuide}
-            className="px-2.5 sm:px-3 py-1.5 rounded-xl border border-[#DFC9A3] dark:border-[#4A3A22] bg-[#FAF4E8] dark:bg-[#251E15] text-[#7B531A] dark:text-[#DFB164] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 hover:brightness-95 transition"
+            className="h-8 px-3 rounded-lg border border-[#1C1917]/10 dark:border-[#F5F0E8]/10 text-[#574F47] dark:text-[#BDB4AA] text-xs font-medium inline-flex items-center gap-1.5 shrink-0 hover:bg-[#F2ECE1] dark:hover:bg-[#25201B] transition-colors"
           >
-            <PlayCircle className="w-3.5 h-3.5" />
+            <PlayCircle className="w-4 h-4" strokeWidth={1.5} />
             <span>Guide</span>
           </button>
         )}
       </div>
 
-      {/* Asymmetric Lantern Glow Bento Launchpad */}
-      <div className="space-y-2.5 sm:space-y-3">
-        {/* Row 1: Full-Width Read Bible + Verse of the Day Lantern Glow Hero */}
+      {/* Launchpad: the verse of the day is the one rich moment, shortcuts stay quiet */}
+      <div className="space-y-3">
         <button
           type="button"
           onClick={() => onOpenScripture(dailyVerse.reference)}
-          className="relative w-full text-left overflow-hidden rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 bg-gradient-to-br from-[#211910] via-[#3E2A14] to-[#744D1B] border border-[#DFB164]/50 text-[#FAF7F2] shadow-md hover:shadow-lg hover:border-[#F2CA7E]/75 active:scale-[0.99] transition group"
+          className="relative w-full text-left overflow-hidden rounded-2xl bg-[#241C14] dark:bg-[#211A13] border border-[#DFB164]/25 text-[#FAF7F2] px-5 py-5 sm:px-7 sm:py-6 hover:border-[#DFB164]/45 transition-colors group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB164]"
         >
-          {/* Centered top lantern arch halo */}
+          {/* Gilt edge, like the gold page edge of a Bible */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute left-1/2 -top-12 -translate-x-1/2 w-56 h-28 rounded-full bg-[radial-gradient(ellipse,rgba(247,213,138,0.34),transparent_70%)] group-hover:opacity-100 opacity-90 transition"
+            className="absolute left-0 top-4 bottom-4 w-[3px] rounded-r bg-[#DFB164]"
           />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none select-none font-serif absolute -bottom-3 right-3 text-6xl font-bold text-[#F7D994]/[0.08] leading-none"
-          >
-            {dailyVerse.shortRef}
-          </span>
-          <div className="relative z-10 flex items-center justify-between gap-3">
-            <div className="flex items-start gap-3 min-w-0">
-              <div className="h-10 w-10 sm:h-11 sm:w-11 rounded-xl bg-[#F7D58A]/18 border border-[#F7D58A]/40 text-[#F7D994] flex items-center justify-center shrink-0 shadow-inner mt-0.5">
-                <BookOpen className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest text-[#F2CA7E]">
-                  <Flame className="w-3 h-3 fill-[#F2CA7E]/80 shrink-0" />
-                  <span className="truncate">
-                    Verse of the Day · {dailyVerse.reference}
-                  </span>
-                </div>
-                <p className="font-serif text-base sm:text-lg font-semibold leading-tight text-[#FAF7F2] mt-0.5">
-                  Read Bible
-                </p>
-                <p className="font-serif italic text-[11px] sm:text-xs text-[#EFE4CE]/90 line-clamp-2 mt-0.5 leading-snug">
-                  &ldquo;{dailyVerse.text}&rdquo;
-                </p>
-              </div>
-            </div>
-            <span className="px-3 py-1.5 rounded-full bg-[#FAF7F2]/14 border border-[#F7D58A]/35 text-[#FAE2AE] text-xs font-semibold shrink-0 group-hover:bg-[#FAF7F2]/22 transition inline-flex items-center gap-1">
-              Read
-              <ChevronRight className="w-3.5 h-3.5" />
+          <p className="text-xs text-[#DFB164]">Verse of the day</p>
+          <p className="font-serif text-xl sm:text-2xl leading-snug text-[#FAF7F2] mt-2 max-w-[40ch]">
+            &ldquo;{dailyVerse.text}&rdquo;
+          </p>
+          <div className="mt-4 flex items-center justify-between gap-3">
+            <span className="text-sm text-[#CFC4B4]">{dailyVerse.reference}</span>
+            <span className="inline-flex items-center gap-1 text-sm font-medium text-[#F2CA7E] group-hover:text-[#FAE2AE] transition-colors">
+              Read the chapter
+              <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
             </span>
           </div>
         </button>
 
-        {/* Row 2: Paired Compact Stacks — Word & Guides + Plan (Left) & Record + Scan (Right) */}
-        <div className="grid grid-cols-12 gap-2.5 sm:gap-3 items-stretch">
-          {/* Left Stack: Word & Guides + Plan */}
-          <div className="col-span-6 flex flex-col gap-2.5 sm:gap-3">
-            <button
-              type="button"
-              onClick={() => onQuickNavigate("words")}
-              className="flex-1 relative text-left overflow-hidden rounded-2xl px-3 py-2.5 sm:px-3.5 sm:py-3 flex items-center gap-2.5 sm:gap-3 bg-gradient-to-br from-[#F4F3FF] to-[#E4E1FF] dark:from-[#231E38] dark:to-[#161323] border border-[#D2CCFA] dark:border-[#3D3566] hover:border-[#6366F1]/70 dark:hover:border-[#818CF8]/70 shadow-sm active:scale-[0.985] transition group"
-            >
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute -left-6 -top-6 w-20 h-20 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.85),transparent_70%)] dark:bg-[radial-gradient(circle,rgba(165,180,252,0.16),transparent_70%)]"
-              />
-              <span
-                aria-hidden="true"
-                className="pointer-events-none select-none font-serif absolute -bottom-2 right-2 text-4xl font-bold text-indigo-700/[0.11] dark:text-indigo-300/[0.12] leading-none"
-              >
-                Ω
-              </span>
-              <div className="relative z-10 h-8 w-8 sm:h-9 sm:w-9 rounded-xl bg-white/85 dark:bg-black/30 border border-indigo-200/80 dark:border-indigo-400/20 text-indigo-700 dark:text-indigo-300 flex items-center justify-center shrink-0 shadow-sm">
-                <Languages className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
-              </div>
-              <div className="relative z-10 min-w-0">
-                <p className="font-serif text-xs sm:text-sm font-semibold text-[#1C1917] dark:text-[#F5F0E8] leading-tight truncate">
-                  Word &amp; Guides
-                </p>
-                <p className="text-[11px] text-[#574F47] dark:text-[#C5BFD6] truncate">
-                  Greek · Hebrew
-                </p>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onQuickNavigate("plans")}
-              className="flex-1 relative text-left overflow-hidden rounded-2xl px-3 py-2.5 sm:px-3.5 sm:py-3 flex items-center gap-2.5 sm:gap-3 bg-gradient-to-br from-[#F9F4FC] to-[#EDE2F5] dark:from-[#261D2E] dark:to-[#18131E] border border-[#DEC9EC] dark:border-[#463454] hover:border-[#8B5CF6]/60 dark:hover:border-[#DFB164]/65 shadow-sm active:scale-[0.985] transition group"
-            >
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute -left-6 -top-6 w-20 h-20 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.82),transparent_70%)] dark:bg-[radial-gradient(circle,rgba(239,208,145,0.14),transparent_70%)]"
-              />
-              <span
-                aria-hidden="true"
-                className="pointer-events-none select-none font-serif absolute -bottom-1.5 right-2 text-3xl font-bold text-purple-800/[0.10] dark:text-amber-200/[0.11] leading-none"
-              >
-                ✦
-              </span>
-              <div className="relative z-10 h-8 w-8 sm:h-9 sm:w-9 rounded-xl bg-white/85 dark:bg-black/30 border border-purple-200/80 dark:border-purple-400/25 text-[#6D3B96] dark:text-[#E5C9F7] flex items-center justify-center shrink-0 shadow-sm">
-                <CalendarCheck className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
-              </div>
-              <div className="relative z-10 min-w-0">
-                <p className="font-serif text-xs sm:text-sm font-semibold text-[#1C1917] dark:text-[#F5F0E8] leading-tight truncate">
-                  Plan
-                </p>
-                <p className="text-[11px] text-[#685078] dark:text-[#D5C3E3] truncate inline-flex items-center gap-1 max-w-full">
-                  {inAdvent ? (
-                    <>
-                      <span
-                        aria-hidden="true"
-                        className="w-1.5 h-1.5 rounded-full bg-[#F59E0B] shrink-0"
-                      />
-                      <span className="truncate">Current: Advent</span>
-                    </>
-                  ) : (
-                    <span className="truncate">Daily reading</span>
-                  )}
-                </p>
-              </div>
-            </button>
+        <div className="rounded-2xl bg-[#FDFCFA] dark:bg-[#1D1A17] border border-[#1C1917]/[0.08] dark:border-[#F5F0E8]/[0.08] overflow-hidden">
+          <div className="grid grid-cols-2">
+            {(
+              [
+                {
+                  id: "words",
+                  icon: Languages,
+                  title: "Word study",
+                  detail: "Greek and Hebrew",
+                  onClick: () => onQuickNavigate("words"),
+                },
+                {
+                  id: "plans",
+                  icon: CalendarCheck,
+                  title: "Reading plans",
+                  detail: inAdvent ? "Advent is on" : "Day by day",
+                  onClick: () => onQuickNavigate("plans"),
+                },
+                {
+                  id: "record",
+                  icon: Mic,
+                  title: "Record a sermon",
+                  detail: "Audio and notes",
+                  onClick: () => onQuickNavigate("record"),
+                },
+                {
+                  id: "scan",
+                  icon: Camera,
+                  title: "Scan a page",
+                  detail: "Printed passage",
+                  onClick: () => onQuickNavigate("scan"),
+                },
+                {
+                  id: "youtube",
+                  icon: Youtube,
+                  title: "YouTube study",
+                  detail: "From a sermon link",
+                  onClick: () => onQuickNavigate("youtube"),
+                },
+                {
+                  id: "library",
+                  icon: LibraryIcon,
+                  title: "Library",
+                  detail: `${notes.length} ${notes.length === 1 ? "note" : "notes"}`,
+                  onClick: handleOpenSavedLibrary,
+                },
+              ] as const
+            ).map((item, i) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={item.onClick}
+                  className={`flex items-center gap-3 px-3 sm:px-4 h-14 text-left hover:bg-[#F5EFE5] dark:hover:bg-[#25201B] transition-colors focus-visible:outline-none focus-visible:bg-[#F5EFE5] dark:focus-visible:bg-[#25201B] ${
+                    i >= 2 ? "border-t border-[#1C1917]/[0.06] dark:border-[#F5F0E8]/[0.06]" : ""
+                  } ${i % 2 === 0 ? "border-r border-r-[#1C1917]/[0.06] dark:border-r-[#F5F0E8]/[0.06]" : ""}`}
+                >
+                  <Icon
+                    className="w-[18px] h-[18px] shrink-0 text-[#7A7066] dark:text-[#A39A90]"
+                    strokeWidth={1.5}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F0E8] truncate">
+                      {item.title}
+                    </span>
+                    <span
+                      className={`block text-xs truncate ${
+                        item.id === "plans" && inAdvent
+                          ? "text-[#9A6B24] dark:text-[#DFB164]"
+                          : "text-[#7A7066] dark:text-[#A39A90]"
+                      } ${item.id === "library" ? "tabular-nums" : ""}`}
+                    >
+                      {item.detail}
+                    </span>
+                  </span>
+                  <ChevronRight
+                    className="hidden sm:block w-4 h-4 shrink-0 text-[#B5AA9C] dark:text-[#6B635B]"
+                    strokeWidth={1.5}
+                  />
+                </button>
+              );
+            })}
           </div>
-
-          {/* Right Stack: Record Sermon + Scan Bible */}
-          <div className="col-span-6 flex flex-col gap-2.5 sm:gap-3">
-            <button
-              type="button"
-              onClick={() => onQuickNavigate("record")}
-              className="flex-1 relative text-left overflow-hidden rounded-2xl px-3 py-2.5 sm:px-3.5 sm:py-3 flex items-center gap-2.5 sm:gap-3 bg-gradient-to-br from-[#FFF9EE] to-[#FAE7C5] dark:from-[#2C2113] dark:to-[#1C150D] border border-[#EDD09B] dark:border-[#523D1E] hover:border-[#B88435] shadow-sm active:scale-[0.985] transition group"
-            >
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute -left-6 -top-6 w-20 h-20 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.8),transparent_70%)] dark:bg-[radial-gradient(circle,rgba(245,194,107,0.14),transparent_70%)]"
-              />
-              <span
-                aria-hidden="true"
-                className="pointer-events-none select-none font-serif absolute -bottom-2 right-2 text-4xl font-bold text-amber-800/[0.10] dark:text-amber-300/[0.10] leading-none"
-              >
-                ◉
-              </span>
-              <div className="relative z-10 h-8 w-8 sm:h-9 sm:w-9 rounded-xl bg-white/85 dark:bg-black/30 border border-amber-200/80 dark:border-amber-400/20 text-[#9A6B24] dark:text-[#F5C26B] flex items-center justify-center shrink-0 shadow-sm">
-                <Mic className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
-              </div>
-              <div className="relative z-10 min-w-0">
-                <p className="font-serif text-xs sm:text-sm font-semibold text-[#1C1917] dark:text-[#F5F0E8] leading-tight truncate">
-                  Record Sermon
-                </p>
-                <p className="text-[11px] text-[#6B5B45] dark:text-[#C9B79C] truncate">
-                  Live audio &amp; notes
-                </p>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onQuickNavigate("scan")}
-              className="flex-1 relative text-left overflow-hidden rounded-2xl px-3 py-2.5 sm:px-3.5 sm:py-3 flex items-center gap-2.5 sm:gap-3 bg-gradient-to-br from-[#F0FBF5] to-[#D6F2E3] dark:from-[#152A21] dark:to-[#101D17] border border-[#B6E4CB] dark:border-[#244D3B] hover:border-emerald-600/60 dark:hover:border-emerald-400/60 shadow-sm active:scale-[0.985] transition group"
-            >
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute -left-6 -top-6 w-20 h-20 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.8),transparent_70%)] dark:bg-[radial-gradient(circle,rgba(110,231,183,0.14),transparent_70%)]"
-              />
-              <span
-                aria-hidden="true"
-                className="pointer-events-none select-none font-serif absolute -bottom-2 right-2 text-4xl font-bold text-emerald-700/[0.11] dark:text-emerald-300/[0.11] leading-none"
-              >
-                א
-              </span>
-              <div className="relative z-10 h-8 w-8 sm:h-9 sm:w-9 rounded-xl bg-white/85 dark:bg-black/30 border border-emerald-200/80 dark:border-emerald-400/20 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0 shadow-sm">
-                <Camera className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
-              </div>
-              <div className="relative z-10 min-w-0">
-                <p className="font-serif text-xs sm:text-sm font-semibold text-[#1C1917] dark:text-[#F5F0E8] leading-tight truncate">
-                  Scan Bible
-                </p>
-                <p className="text-[11px] text-[#456355] dark:text-[#A9C9BA] truncate">
-                  Snap a printed page
-                </p>
-              </div>
-            </button>
-          </div>
-        </div>
-
-        {/* Row 3: Asymmetric Bottom — YouTube Study (Left 7) + Saved Library (Right 5) */}
-        <div className="grid grid-cols-12 gap-2.5 sm:gap-3">
-          <button
-            type="button"
-            onClick={() => onQuickNavigate("youtube")}
-            className="col-span-7 relative text-left overflow-hidden rounded-2xl px-3 py-2.5 sm:px-3.5 sm:py-3 flex items-center gap-2.5 sm:gap-3 bg-gradient-to-br from-[#FFF3F4] to-[#FDE0E3] dark:from-[#2D181B] dark:to-[#1C1214] border border-[#F4C2C8] dark:border-[#542931] hover:border-rose-500/60 dark:hover:border-rose-400/60 shadow-sm active:scale-[0.985] transition group"
-          >
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute -left-6 -top-6 w-20 h-20 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.8),transparent_70%)] dark:bg-[radial-gradient(circle,rgba(253,164,175,0.14),transparent_70%)]"
-            />
-            <span
-              aria-hidden="true"
-              className="pointer-events-none select-none font-serif absolute -bottom-2 right-2.5 text-3xl font-bold text-rose-700/[0.11] dark:text-rose-300/[0.11] leading-none"
-            >
-              ▶
-            </span>
-            <div className="relative z-10 h-8 w-8 sm:h-9 sm:w-9 rounded-xl bg-white/85 dark:bg-black/30 border border-rose-200/80 dark:border-rose-400/20 text-rose-700 dark:text-rose-300 flex items-center justify-center shrink-0 shadow-sm">
-              <Youtube className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
-            </div>
-            <div className="relative z-10 min-w-0">
-              <p className="font-serif text-xs sm:text-sm font-semibold text-[#1C1917] dark:text-[#F5F0E8] leading-tight truncate">
-                YouTube Study
-              </p>
-              <p className="text-[11px] text-[#6D474D] dark:text-[#CFAEB3] truncate">
-                Paste any sermon link
-              </p>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleOpenSavedLibrary}
-            className="col-span-5 relative text-left overflow-hidden rounded-2xl px-3 py-2.5 sm:px-3.5 sm:py-3 flex items-center justify-between gap-2 bg-gradient-to-br from-[#FFFDF9] to-[#F5ECDC] dark:from-[#211C16] dark:to-[#181511] border border-[#E4D5BC] dark:border-[#3A3024] hover:border-[#B88435] shadow-sm active:scale-[0.985] transition group"
-          >
-            <div className="min-w-0">
-              <p className="font-serif text-xs sm:text-sm font-semibold text-[#1C1917] dark:text-[#F5F0E8] leading-tight truncate">
-                Library
-              </p>
-              <p className="text-[11px] text-[#7B531A] dark:text-[#DFB164] font-medium truncate">
-                {notes.length} {notes.length === 1 ? "note" : "notes"}
-              </p>
-            </div>
-            <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl bg-[#F7EAD0] dark:bg-[#33281A] border border-[#E5CCA0]/80 dark:border-[#4E3B21] text-[#9A6B24] dark:text-[#DFB164] flex items-center justify-center shrink-0">
-              <LibraryIcon className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
-            </div>
-          </button>
         </div>
       </div>
 
       {/* Collapsible Study Library & Series Drawer (1 sleek bar on phone until expanded; open on desktop) */}
       <div
         id="lamp-study-library"
-        className="w-full min-w-0 rounded-2xl bg-[#FDFCFA] dark:bg-[#1D1A17] border border-[#E6DCCB] dark:border-[#2F2A24] shadow-sm overflow-hidden"
+        className="w-full min-w-0 rounded-2xl bg-[#FDFCFA] dark:bg-[#1D1A17] border border-[#1C1917]/[0.08] dark:border-[#F5F0E8]/[0.08] overflow-hidden"
       >
         <button
           type="button"
           onClick={() => setLibraryDrawerOpen((v) => !v)}
-          className="w-full px-3.5 py-3 flex items-center justify-between gap-2 text-left hover:bg-[#FAF7F2] dark:hover:bg-[#231F1B] transition"
+          className="w-full px-4 h-14 flex items-center justify-between gap-2 text-left hover:bg-[#F5EFE5] dark:hover:bg-[#25201B] transition-colors"
         >
           <div className="flex items-center gap-2 min-w-0">
-            <FolderOpen className="w-4 h-4 text-[#9A6B24] dark:text-[#DFB164] shrink-0" />
-            <span className="font-serif text-base sm:text-lg font-semibold text-[#1C1917] dark:text-[#F5F0E8] truncate">
-              My Study Library &amp; Series
+            <FolderOpen className="w-[18px] h-[18px] text-[#7A7066] dark:text-[#A39A90] shrink-0" strokeWidth={1.5} />
+            <span className="font-serif text-lg font-medium text-[#1C1917] dark:text-[#F5F0E8] truncate">
+              Study library and series
             </span>
-            <span className="px-2 py-0.5 rounded-full bg-[#F2ECE1] dark:bg-[#2A2520] text-[#7B531A] dark:text-[#DFB164] text-[11px] font-semibold shrink-0">
+            <span className="text-xs text-[#7A7066] dark:text-[#A39A90] tabular-nums shrink-0">
               {notes.length}
             </span>
           </div>
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#9A6B24] dark:text-[#DFB164] shrink-0">
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-[#9A6B24] dark:text-[#DFB164] shrink-0">
             <span className="sm:hidden">
               {libraryDrawerOpen ? "Hide" : "Browse"}
             </span>
             <span className="hidden sm:inline">
-              {libraryDrawerOpen ? "Hide Library" : "Open Library"}
+              {libraryDrawerOpen ? "Hide library" : "Open library"}
             </span>
             {libraryDrawerOpen ? (
               <ChevronUp className="w-4 h-4" />
@@ -1184,9 +1075,9 @@ export default function LibraryView({
             mobileSelectorOpen ? "flex" : "hidden sm:flex"
           } pt-2.5 border-t border-[#EFE8DC] dark:border-[#2A2520] flex-wrap items-center gap-2 min-w-0`}
         >
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164] inline-flex items-center gap-1.5 mr-1 w-full sm:w-auto">
+          <span className="text-[11px] font-medium text-[#9A6B24] dark:text-[#DFB164] inline-flex items-center gap-1.5 mr-1 w-full sm:w-auto">
             <BookOpen className="w-3.5 h-3.5" />
-            Scripture Selector
+            Scripture selector
           </span>
 
           <div className="grid grid-cols-12 gap-2 w-full sm:flex sm:w-auto sm:items-center min-w-0">
@@ -1269,7 +1160,7 @@ export default function LibraryView({
       {/* Series / Folders Filter Strip (compact slim pills) */}
       {allSeries.length > 0 && (
         <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-[#6B635B] dark:text-[#A39A90] inline-flex items-center gap-1 shrink-0">
+          <span className="text-[11px] sm:text-[11px] font-medium text-[#6B635B] dark:text-[#A39A90] inline-flex items-center gap-1 shrink-0">
             <FolderOpen className="w-3 h-3 text-[#9A6B24] dark:text-[#DFB164]" />
             Series:
           </span>

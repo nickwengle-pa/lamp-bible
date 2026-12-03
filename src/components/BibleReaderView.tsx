@@ -1041,7 +1041,7 @@ export default function BibleReaderView({
                     <button
                       type="button"
                       onClick={handleReturnToPreviousVerse}
-                      className="flex-1 text-left inline-flex items-center gap-2 text-xs font-bold hover:opacity-90 min-w-0 truncate"
+                      className="flex-1 text-left inline-flex items-center gap-2 text-xs font-semibold hover:opacity-90 min-w-0 truncate"
                     >
                       <ArrowLeft className="w-4 h-4 shrink-0" />
                       <span className="truncate">
@@ -1064,7 +1064,7 @@ export default function BibleReaderView({
                 <button
                   type="button"
                   onClick={() => onReturnToLibraryNote?.()}
-                  className="flex-1 text-left inline-flex items-center gap-2 text-xs font-bold hover:opacity-90 min-w-0 truncate"
+                  className="flex-1 text-left inline-flex items-center gap-2 text-xs font-semibold hover:opacity-90 min-w-0 truncate"
                 >
                   <ArrowLeft className="w-4 h-4 shrink-0" />
                   <span className="truncate">
@@ -1085,7 +1085,7 @@ export default function BibleReaderView({
                 <button
                   type="button"
                   onClick={() => onReturnToPlan?.()}
-                  className="flex-1 text-left inline-flex items-center gap-2 text-xs font-bold hover:opacity-90 min-w-0 truncate"
+                  className="flex-1 text-left inline-flex items-center gap-2 text-xs font-semibold hover:opacity-90 min-w-0 truncate"
                 >
                   <ArrowLeft className="w-4 h-4 shrink-0" />
                   <span className="truncate">
@@ -1180,7 +1180,7 @@ export default function BibleReaderView({
             </div>
 
             <div className="pt-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B635B] dark:text-[#A39A90] mb-2">
+              <p className="text-[11px] font-medium text-[#6B635B] dark:text-[#A39A90] mb-2">
                 {book} — Select Chapter
               </p>
               <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
@@ -1275,9 +1275,9 @@ export default function BibleReaderView({
             <div className="mb-6 rounded-2xl bg-[#FAF7F2] dark:bg-[#141210] border border-[#E6DCCB] dark:border-[#2F2A24] p-3.5 space-y-3">
               {relatedNotes.length > 0 && (
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164] flex items-center gap-1.5 mb-2">
+                  <p className="text-[11px] font-medium text-[#9A6B24] dark:text-[#DFB164] flex items-center gap-1.5 mb-2">
                     <Mic className="w-3.5 h-3.5" />
-                    Referenced in Your Study Library
+                    Referenced in your study library
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {relatedNotes.map(({ note, reference }) => (
@@ -1299,9 +1299,9 @@ export default function BibleReaderView({
 
               {backlinkedMarginNotes.length > 0 && (
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164] flex items-center gap-1.5 mb-2">
+                  <p className="text-[11px] font-medium text-[#9A6B24] dark:text-[#DFB164] flex items-center gap-1.5 mb-2">
                     <Link2 className="w-3.5 h-3.5" />
-                    Linked From Your Verse Notes
+                    Linked from your verse notes
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {backlinkedMarginNotes.map(({ source, reference }) => (
@@ -1363,7 +1363,7 @@ export default function BibleReaderView({
                         : "hover:bg-[#FAF5EB]/70 dark:hover:bg-[#25211C]/60"
                     }`}
                   >
-                    <sup className="font-sans text-xs font-bold text-[#9A6B24] dark:text-[#DFB164] mr-1.5 select-none inline-flex items-center gap-0.5 align-super">
+                    <sup className="font-sans text-xs font-semibold text-[#9A6B24] dark:text-[#DFB164] mr-1.5 select-none inline-flex items-center gap-0.5 align-super">
                       <span>{v.verse}</span>
                       {isSpeaking && (
                         <span title="Reading aloud">
@@ -1476,9 +1476,9 @@ export default function BibleReaderView({
 
                 <div className="px-5 pb-3.5 pt-1 lg:py-4 flex items-center justify-between">
                   <div>
-                    <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164]">
+                    <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#9A6B24] dark:text-[#DFB164]">
                       <Sparkles className="w-3.5 h-3.5" />
-                      Lamp Verse Study
+                      Verse study
                       {loadingInsight && (
                         <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-[#F7EAD0] dark:bg-[#3A2D1B] px-2 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-[#7B531A] dark:text-[#DFB164]">
                           <Loader2 className="w-2.5 h-2.5 animate-spin" />
@@ -1537,7 +1537,7 @@ export default function BibleReaderView({
                         role="tab"
                         aria-selected={active}
                         onClick={() => setDrawerTab(tab.id)}
-                        className={`py-2 px-1.5 rounded-xl flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-bold leading-tight transition active:scale-[0.97] ${
+                        className={`py-2 px-1.5 rounded-xl flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-semibold leading-tight transition active:scale-[0.97] ${
                           active
                             ? "bg-[#9A6B24] text-white dark:bg-[#DFB164] dark:text-[#141210] shadow-md ring-1 ring-[#7B531A]/30 dark:ring-[#F2CA7E]/40"
                             : "bg-white/90 dark:bg-[#231D17] border border-[#E2D0B2] dark:border-[#3B2F21] text-[#4B4136] dark:text-[#D9CEBF] hover:border-[#B88435] hover:text-[#1C1917] dark:hover:text-white shadow-sm"
@@ -1572,9 +1572,9 @@ export default function BibleReaderView({
               {/* Linked Studies on this specific verse */}
               {(verseStudyMap.get(selectedVerse.verse) || []).length > 0 && (
                 <div className="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/70 p-3 space-y-1.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 flex items-center gap-1">
+                  <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300 flex items-center gap-1">
                     <Bookmark className="w-3 h-3 fill-emerald-500/80" />
-                    Saved Studies on This Verse
+                    Saved studies on this verse
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {(verseStudyMap.get(selectedVerse.verse) || []).map((st) => (
@@ -1594,9 +1594,9 @@ export default function BibleReaderView({
               {/* Backlinks from your other Verse Margin Notes mentioning this verse */}
               {(verseBacklinkMap.get(selectedVerse.verse) || []).length > 0 && (
                 <div className="rounded-xl bg-[#FAF4E8]/80 dark:bg-[#261E14] border border-[#E5CCA0] dark:border-[#4A3A22] p-3 space-y-1.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164] flex items-center gap-1">
+                  <p className="text-[11px] font-medium text-[#9A6B24] dark:text-[#DFB164] flex items-center gap-1">
                     <Link2 className="w-3 h-3" />
-                    Linked From Your Other Verse Notes
+                    Linked from your other verse notes
                   </p>
                   <div className="space-y-1.5">
                     {(verseBacklinkMap.get(selectedVerse.verse) || []).map((src) => (
@@ -1636,9 +1636,9 @@ export default function BibleReaderView({
                 return (
                   <div className="rounded-2xl bg-[#FAF7F2] dark:bg-[#141210] border border-[#E6DCCB] dark:border-[#2F2A24] p-3.5 space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6B635B] dark:text-[#A39A90] inline-flex items-center gap-1.5">
+                      <span className="text-[11px] font-medium text-[#6B635B] dark:text-[#A39A90] inline-flex items-center gap-1.5">
                         <Highlighter className="w-3.5 h-3.5 text-[#9A6B24]" />
-                        Highlight &amp; Margin Note
+                        Highlight and margin note
                       </span>
                       <div className="flex items-center gap-1.5">
                         {(["gold", "sage", "sky", "rose"] as HighlightColor[]).map(
@@ -1760,9 +1760,9 @@ export default function BibleReaderView({
               {drawerTab === "original" && (
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164] flex items-center gap-1.5">
+                    <h3 className="text-xs font-medium text-[#9A6B24] dark:text-[#DFB164] flex items-center gap-1.5">
                       <Languages className="w-3.5 h-3.5" />
-                      Word-by-Word Interlinear (Tap any word)
+                      Word-by-word interlinear, tap any word
                     </h3>
                   </div>
 
@@ -1821,7 +1821,7 @@ export default function BibleReaderView({
                             <span className="font-serif text-xl font-semibold">
                               {selectedWord.text}
                             </span>
-                            <span className="px-2 py-0.5 rounded-md bg-[#F7EAD0] dark:bg-[#3A2D1B] text-[#7B531A] dark:text-[#DFB164] font-mono text-[11px] font-bold">
+                            <span className="px-2 py-0.5 rounded-md bg-[#F7EAD0] dark:bg-[#3A2D1B] text-[#7B531A] dark:text-[#DFB164] font-mono text-[11px] font-semibold">
                               {selectedWord.strongs}
                             </span>
                           </div>
@@ -1911,9 +1911,9 @@ export default function BibleReaderView({
                   {drawerTab === "explain" && (
                     <div className="space-y-4 text-sm leading-relaxed">
                       <div>
-                        <h3 className="text-xs font-semibold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164] flex items-center gap-1.5 mb-1">
+                        <h3 className="text-xs font-medium text-[#9A6B24] dark:text-[#DFB164] flex items-center gap-1.5 mb-1">
                           <Layers className="w-3.5 h-3.5" />
-                          Plain-Language Meaning
+                          Plain-language meaning
                         </h3>
                         <p className="text-[#3F3A35] dark:text-[#D5CDC2]">
                           {insight.deeperMeaning}
@@ -1922,9 +1922,9 @@ export default function BibleReaderView({
 
                       {insight.lifeApplication.length > 0 && (
                         <div>
-                          <h3 className="text-xs font-semibold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164] flex items-center gap-1.5 mb-1.5">
+                          <h3 className="text-xs font-medium text-[#9A6B24] dark:text-[#DFB164] flex items-center gap-1.5 mb-1.5">
                             <HeartHandshake className="w-3.5 h-3.5" />
-                            Living It Out Today
+                            Living it out today
                           </h3>
                           <ul className="space-y-1.5 text-xs text-[#3F3A35] dark:text-[#D5CDC2]">
                             {insight.lifeApplication.map((app, i) => (
@@ -1939,8 +1939,8 @@ export default function BibleReaderView({
 
                       {insight.prayerPrompt && (
                         <div className="p-3.5 rounded-xl bg-[#F7EAD0]/45 dark:bg-[#2B2216] border border-[#E6D1A9] dark:border-[#443520]">
-                          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164] mb-1">
-                            Prayer Prompt
+                          <p className="text-[11px] font-medium text-[#9A6B24] dark:text-[#DFB164] mb-1">
+                            Prayer prompt
                           </p>
                           <p className="font-serif italic text-sm text-[#3F3A35] dark:text-[#E5DDD2]">
                             {insight.prayerPrompt}
@@ -1954,9 +1954,9 @@ export default function BibleReaderView({
                   {drawerTab === "deep" && (
                     <div className="space-y-4 text-sm leading-relaxed">
                       <div>
-                        <h3 className="text-xs font-semibold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164] flex items-center gap-1.5 mb-1">
+                        <h3 className="text-xs font-medium text-[#9A6B24] dark:text-[#DFB164] flex items-center gap-1.5 mb-1">
                           <Compass className="w-3.5 h-3.5" />
-                          Historical Context & Audience
+                          Historical context and audience
                         </h3>
                         <p className="text-[#3F3A35] dark:text-[#D5CDC2]">
                           {insight.historicalContext}
@@ -1973,9 +1973,9 @@ export default function BibleReaderView({
 
                       {insight.keyWordStudy.length > 0 && (
                         <div>
-                          <h3 className="text-xs font-semibold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164] flex items-center gap-1.5 mb-2">
+                          <h3 className="text-xs font-medium text-[#9A6B24] dark:text-[#DFB164] flex items-center gap-1.5 mb-2">
                             <Languages className="w-3.5 h-3.5" />
-                            Key Theological Terms
+                            Key theological terms
                           </h3>
                           <div className="space-y-2">
                             {insight.keyWordStudy.map((w, idx) => (
@@ -2005,8 +2005,8 @@ export default function BibleReaderView({
                     <div className="space-y-4">
                       {insight.crossReferences.length > 0 && (
                         <div>
-                          <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6B635B] dark:text-[#A39A90] mb-1.5">
-                            Connected Cross-References (Tap to Jump)
+                          <h3 className="text-xs font-medium text-[#6B635B] dark:text-[#A39A90] mb-1.5">
+                            Cross-references, tap to jump
                           </h3>
                           <div className="space-y-1.5">
                             {insight.crossReferences.map((cr, idx) => (
@@ -2180,7 +2180,7 @@ export default function BibleReaderView({
                     <button
                       type="button"
                       onClick={handleReturnToPreviousVerse}
-                      className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold min-w-0 truncate active:scale-95 transition"
+                      className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold min-w-0 truncate active:scale-95 transition"
                     >
                       <ArrowLeft className="w-4 h-4 text-[#DFB164] dark:text-[#141210] shrink-0" />
                       <span className="truncate">
@@ -2203,7 +2203,7 @@ export default function BibleReaderView({
                 <button
                   type="button"
                   onClick={() => onReturnToLibraryNote?.()}
-                  className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold min-w-0 truncate active:scale-95 transition"
+                  className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold min-w-0 truncate active:scale-95 transition"
                 >
                   <ArrowLeft className="w-4 h-4 text-[#DFB164] dark:text-[#141210] shrink-0" />
                   <span className="truncate">
@@ -2224,7 +2224,7 @@ export default function BibleReaderView({
                 <button
                   type="button"
                   onClick={() => onReturnToPlan?.()}
-                  className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold min-w-0 truncate active:scale-95 transition"
+                  className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold min-w-0 truncate active:scale-95 transition"
                 >
                   <ArrowLeft className="w-4 h-4 text-[#DFB164] dark:text-[#141210] shrink-0" />
                   <span className="truncate">

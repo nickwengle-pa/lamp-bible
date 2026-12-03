@@ -125,7 +125,7 @@ export default function AuthScreen({
     <div className="min-h-screen w-full max-w-full overflow-x-clip flex items-center justify-center bg-[#FAF7F2] dark:bg-[#141210] px-4 py-8 sm:py-10">
       <div className="w-full max-w-md rounded-3xl bg-[#FDFCFA] dark:bg-[#1D1A17] border border-[#E6DCCB] dark:border-[#2F2A24] p-6 sm:p-9 shadow-xl space-y-6">
         <div className="flex flex-col items-center text-center">
-          <LampTitleLockup size="md" subtitle="BIBLE STUDY & WORD NOTES" />
+          <LampTitleLockup size="md" subtitle="Bible study and word notes" />
           <p className="font-serif italic text-sm text-[#6B635B] dark:text-[#A39A90] mt-3">
             &ldquo;Your word is a lamp to my feet and a light to my path.&rdquo; — Psalm 119:105
           </p>
@@ -135,7 +135,7 @@ export default function AuthScreen({
           <div className="rounded-2xl bg-[#F7EAD0]/65 dark:bg-[#33281A] border border-[#E5CCA0] dark:border-[#4B3A23] p-3.5 text-xs text-[#5F4114] dark:text-[#E8C98F] flex items-start gap-2.5">
             <Sparkles className="w-4 h-4 shrink-0 mt-0.5 text-[#9A6B24] dark:text-[#DFB164]" />
             <span>
-              <strong>Welcome!</strong> Create the first profile below — it becomes the Owner account and automatically keeps all your existing notes &amp; highlights.
+              <strong>Welcome.</strong> Create the first profile below — it becomes the Owner account and automatically keeps all your existing notes &amp; highlights.
             </span>
           </div>
         )}
@@ -207,7 +207,7 @@ export default function AuthScreen({
               Continue with Google
             </button>
 
-            <div className="flex items-center gap-3 text-[11px] uppercase tracking-wider text-[#8C8278]">
+            <div className="flex items-center gap-3 text-[11px] text-[#8C8278]">
               <span className="h-px flex-1 bg-[#E6DCCB] dark:bg-[#2F2A24]" />
               <span>or with email</span>
               <span className="h-px flex-1 bg-[#E6DCCB] dark:bg-[#2F2A24]" />

@@ -51,19 +51,19 @@ export function LampTitleLockup({
     sm: {
       mark: "w-9 h-7",
       title: "text-2xl",
-      sub: "text-[9px] tracking-[0.16em]",
+      sub: "text-[11px]",
       gap: "gap-2",
     },
     md: {
       mark: "w-11 h-9",
       title: "text-3xl",
-      sub: "text-[9.5px] tracking-[0.17em]",
+      sub: "text-[11px]",
       gap: "gap-2.5",
     },
     lg: {
       mark: "w-14 h-12",
       title: "text-4xl",
-      sub: "text-[10.5px] tracking-[0.2em]",
+      sub: "text-xs",
       gap: "gap-3",
     },
   }[size];
@@ -79,7 +79,7 @@ export function LampTitleLockup({
         </span>
         {subtitle && (
           <span
-            className={`${sizes.sub} font-semibold uppercase text-[#8C6221] dark:text-[#DFB164] block mt-0.5`}
+            className={`${sizes.sub} font-medium text-[#8C6221] dark:text-[#DFB164] block mt-0.5`}
           >
             {subtitle}
           </span>

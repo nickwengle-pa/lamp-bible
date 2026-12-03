@@ -86,10 +86,10 @@ export function PlanJournalCard({
       <div className="flex items-center justify-between gap-2">
         <label
           htmlFor={textareaId}
-          className="text-[11px] font-bold uppercase tracking-wider text-[#6B635B] dark:text-[#B5ABA0] inline-flex items-center gap-1.5"
+          className="text-[11px] font-medium text-[#6B635B] dark:text-[#B5ABA0] inline-flex items-center gap-1.5"
         >
           <PenLine className="w-3.5 h-3.5 text-[#9A6B24] dark:text-[#DFB164]" />
-          <span>Your Journal</span>
+          <span>Your journal</span>
         </label>
         <span aria-live="polite" className="text-[11px] font-semibold">
           {error ? null : justSaved && !dirty ? (

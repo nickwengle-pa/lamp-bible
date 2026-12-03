@@ -76,9 +76,9 @@ export default function AskVesselChat({
         compact ? "p-3.5" : "p-5"
       } space-y-3`}
     >
-      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164]">
+      <div className="flex items-center gap-2 text-xs font-medium text-[#9A6B24] dark:text-[#DFB164]">
         <MessageSquareText className="w-3.5 h-3.5" />
-        Ask Lamp Follow-Up
+        Ask Lamp a follow-up
       </div>
 
       {messages.length === 0 && suggestions.length > 0 && (
@@ -113,7 +113,7 @@ export default function AskVesselChat({
               }`}
             >
               {m.role === "assistant" && (
-                <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164] mb-1">
+                <div className="flex items-center gap-1 text-[11px] font-medium text-[#9A6B24] dark:text-[#DFB164] mb-1">
                   <Sparkles className="w-3 h-3" />
                   Lamp
                 </div>

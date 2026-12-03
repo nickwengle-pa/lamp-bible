@@ -597,7 +597,7 @@ export default function SermonRecorderView({
     if (isRecording) {
       stopRecording();
       setError(
-        "Stopped recording — click 'Structure with Lamp AI' again to process."
+        "Stopped recording — click 'Make study notes' again to process."
       );
       return;
     }
@@ -706,14 +706,11 @@ export default function SermonRecorderView({
   return (
     <div className="max-w-4xl mx-auto pb-16 space-y-6">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#9A6B24] dark:text-[#DFB164]">
-          Live Capture Studio
-        </p>
-        <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight mt-1">
-          Sermon Recorder & Notes
+        <h1 className="font-serif text-3xl sm:text-4xl font-medium tracking-tight">
+          Record a sermon
         </h1>
         <p className="text-sm text-[#6B635B] dark:text-[#A39A90] mt-1">
-          Built for full 60+ minute Sunday services — keeps your screen awake, captures live captions, compresses voice audio cleanly, and structures everything with Lamp AI.
+          Made for a full Sunday service of an hour or more. Lamp keeps the screen awake, shows live captions and turns the recording into study notes.
         </p>
       </div>
 
@@ -783,7 +780,7 @@ export default function SermonRecorderView({
               <Clock className="w-3.5 h-3.5" />
               <span>{formatDuration(seconds) || "0:00"}</span>
               {isRecording && (
-                <span className="text-[11px] font-sans uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                <span className="text-[11px] font-sans text-rose-600 dark:text-rose-400">
                   {isPaused ? "Paused" : "Live"}
                 </span>
               )}
@@ -912,9 +909,9 @@ export default function SermonRecorderView({
           {(liveTranscript || interimCaption) && (
             <div className="mt-6 w-full text-left rounded-2xl bg-[#FAF7F2] dark:bg-[#141210] border border-[#E6DCCB] dark:border-[#2F2A24] p-4">
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#9A6B24] dark:text-[#DFB164] inline-flex items-center gap-1.5">
+                <span className="text-[11px] font-medium text-[#9A6B24] dark:text-[#DFB164] inline-flex items-center gap-1.5">
                   <Captions className="w-3.5 h-3.5" />
-                  Live Transcript Preview
+                  Live transcript
                 </span>
                 {!isRecording && (
                   <button
@@ -1032,8 +1029,8 @@ export default function SermonRecorderView({
 
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wider text-[#6B635B] dark:text-[#A39A90]">
-              Live Notes & Thoughts
+            <label className="text-xs font-medium text-[#6B635B] dark:text-[#A39A90]">
+              Your notes
             </label>
             <button
               type="button"
@@ -1068,12 +1065,12 @@ export default function SermonRecorderView({
             {processing ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                Structuring with Lamp AI...
+                Making study notes…
               </>
             ) : (
               <>
                 <Sparkles className="w-4 h-4" />
-                Structure with Lamp AI
+                Make study notes
               </>
             )}
           </button>

@@ -558,7 +558,7 @@ export default function VesselApp() {
         <div>
           {/* Brand */}
           <div className="px-1.5 mb-8">
-            <LampTitleLockup size="md" subtitle="BIBLE STUDY & WORD NOTES" />
+            <LampTitleLockup size="md" subtitle="Bible study and word notes" />
           </div>
 
           {/* Nav Links */}
@@ -690,7 +690,7 @@ export default function VesselApp() {
           }}
           className="text-left"
         >
-          <LampTitleLockup size="sm" subtitle="PSALM 119:105" />
+          <LampTitleLockup size="sm" subtitle="Psalm 119:105" />
         </button>
 
         <div className="flex items-center gap-1.5">
@@ -726,7 +726,7 @@ export default function VesselApp() {
           <div className="w-72 max-w-[85vw] h-full bg-[#F5EFE5] dark:bg-[#191613] border-l border-[#E6DCCB] dark:border-[#2A2520] p-5 flex flex-col justify-between shadow-2xl">
             <div>
               <div className="flex items-center justify-between mb-6 pb-4 border-b border-[#E6DCCB] dark:border-[#2A2520]">
-                <LampTitleLockup size="sm" subtitle="BIBLE STUDY & NOTES" />
+                <LampTitleLockup size="sm" subtitle="Bible study and notes" />
                 <button
                   onClick={() => setMobileMenuOpen(false)}
                   className="p-2 rounded-xl text-[#6B635B] hover:bg-[#EBE3D6] dark:hover:bg-[#25201B]"
@@ -864,11 +864,8 @@ export default function VesselApp() {
               {!selectedNoteId && configLoaded && (
                 <section className="max-w-5xl mx-auto mt-2 sm:mt-4 pt-4 sm:pt-8 border-t border-[#E6DCCB] dark:border-[#2A2520] pb-16">
                   <div className="mb-3 sm:mb-4">
-                    <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-[0.16em] text-[#9A6B24] dark:text-[#DFB164]">
-                      Daily Scripture Reading
-                    </p>
-                    <h2 className="font-serif text-xl sm:text-3xl font-semibold tracking-tight mt-0.5">
-                      Bible Reader
+                    <h2 className="font-serif text-xl sm:text-3xl font-medium tracking-tight">
+                      Bible reader
                     </h2>
                   </div>
                   <BibleReaderView
