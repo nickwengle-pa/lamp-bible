@@ -26,7 +26,6 @@ import {
   ChevronRight,
   PlayCircle,
   Flame,
-  Library as LibraryIcon,
   PenLine,
   CalendarCheck,
 } from "lucide-react";
@@ -781,16 +780,6 @@ export default function LibraryView({
     mobileExpanded || hasActiveQuery ? filteredNotes : filteredNotes.slice(0, 3);
   const firstName = userName?.trim().split(/\s+/)[0];
 
-  const handleOpenSavedLibrary = () => {
-    setLibraryDrawerOpen(true);
-    setMobileExpanded(true);
-    window.setTimeout(() => {
-      document
-        .getElementById("lamp-study-library")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 60);
-  };
-
   return (
     <div className="max-w-5xl mx-auto pb-2 sm:pb-5 space-y-4 sm:space-y-6">
       {/* Today header: the date names the context */}
@@ -914,13 +903,6 @@ export default function LibraryView({
                   detail: "From a Sermon Link",
                   onClick: () => onQuickNavigate("youtube"),
                 },
-                {
-                  id: "library",
-                  icon: LibraryIcon,
-                  title: "Library",
-                  detail: `${notes.length} ${notes.length === 1 ? "Note" : "Notes"}`,
-                  onClick: handleOpenSavedLibrary,
-                },
               ] as const
             ).map((item, i) => {
               const Icon = item.icon;
@@ -931,7 +913,7 @@ export default function LibraryView({
                   onClick={item.onClick}
                   className={`flex items-center gap-3 px-3 sm:px-4 h-14 text-left hover:bg-[#F5EFE5] dark:hover:bg-[#25201B] transition-colors focus-visible:outline-none focus-visible:bg-[#F5EFE5] dark:focus-visible:bg-[#25201B] ${
                     i >= 2 ? "border-t border-[#1C1917]/[0.06] dark:border-[#F5F0E8]/[0.06]" : ""
-                  } ${item.id === "library" ? "col-span-2" : ""} ${i % 2 === 0 && item.id !== "library" ? "border-r border-r-[#1C1917]/[0.06] dark:border-r-[#F5F0E8]/[0.06]" : ""}`}
+                  } ${i % 2 === 0 ? "border-r border-r-[#1C1917]/[0.06] dark:border-r-[#F5F0E8]/[0.06]" : ""}`}
                 >
                   <Icon
                     className="w-[18px] h-[18px] shrink-0 text-[#7A7066] dark:text-[#A39A90]"
@@ -946,7 +928,7 @@ export default function LibraryView({
                         item.id === "plans" && inAdvent
                           ? "text-[#9A6B24] dark:text-[#DFB164]"
                           : "text-[#7A7066] dark:text-[#A39A90]"
-                      } ${item.id === "library" ? "tabular-nums" : ""}`}
+                      }`}
                     >
                       {item.detail}
                     </span>
