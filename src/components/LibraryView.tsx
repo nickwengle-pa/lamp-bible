@@ -834,14 +834,14 @@ export default function LibraryView({
             aria-hidden="true"
             className="absolute left-0 top-4 bottom-4 w-[3px] rounded-r bg-[#DFB164]"
           />
-          <p className="text-xs text-[#DFB164]">Verse of the day</p>
+          <p className="text-xs text-[#DFB164]">Verse of the Day</p>
           <p className="font-serif text-xl sm:text-2xl leading-snug text-[#FAF7F2] mt-2 max-w-[40ch]">
             &ldquo;{dailyVerse.text}&rdquo;
           </p>
           <div className="mt-4 flex items-center justify-between gap-3">
             <span className="text-sm text-[#CFC4B4]">{dailyVerse.reference}</span>
             <span className="inline-flex items-center gap-1 text-sm font-medium text-[#F2CA7E] group-hover:text-[#FAE2AE] transition-colors">
-              Read the chapter
+              Read the Chapter
               <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
             </span>
           </div>
@@ -857,7 +857,7 @@ export default function LibraryView({
             strokeWidth={1.5}
           />
           <span className="flex-1 min-w-0 text-sm font-medium text-[#1C1917] dark:text-[#F5F0E8] truncate">
-            {continueReading ? "Continue reading" : "Open the Bible"}
+            {continueReading ? "Continue Reading" : "Open the Bible"}
           </span>
           <span className="font-serif text-base text-[#9A6B24] dark:text-[#DFB164] shrink-0">
             {continueReading ?? "John 1"}
@@ -875,43 +875,43 @@ export default function LibraryView({
                 {
                   id: "words",
                   icon: Languages,
-                  title: "Word study",
+                  title: "Word Study",
                   detail: "Greek and Hebrew",
                   onClick: () => onQuickNavigate("words"),
                 },
                 {
                   id: "plans",
                   icon: CalendarCheck,
-                  title: "Reading plans",
-                  detail: inAdvent ? "Advent is on" : "Day by day",
+                  title: "Reading Plans",
+                  detail: inAdvent ? "Advent Is On" : "Day by Day",
                   onClick: () => onQuickNavigate("plans"),
                 },
                 {
                   id: "record",
                   icon: Mic,
-                  title: "Record a sermon",
-                  detail: "Audio and notes",
+                  title: "Record a Sermon",
+                  detail: "Audio and Notes",
                   onClick: () => onQuickNavigate("record"),
                 },
                 {
                   id: "scan",
                   icon: Camera,
-                  title: "Scan a page",
-                  detail: "Printed passage",
+                  title: "Scan a Page",
+                  detail: "Printed Passage",
                   onClick: () => onQuickNavigate("scan"),
                 },
                 {
                   id: "youtube",
                   icon: Youtube,
-                  title: "YouTube study",
-                  detail: "From a sermon link",
+                  title: "YouTube Study",
+                  detail: "From a Sermon Link",
                   onClick: () => onQuickNavigate("youtube"),
                 },
                 {
                   id: "library",
                   icon: LibraryIcon,
                   title: "Library",
-                  detail: `${notes.length} ${notes.length === 1 ? "note" : "notes"}`,
+                  detail: `${notes.length} ${notes.length === 1 ? "Note" : "Notes"}`,
                   onClick: handleOpenSavedLibrary,
                 },
               ] as const
@@ -968,7 +968,7 @@ export default function LibraryView({
           <div className="flex items-center gap-2 min-w-0">
             <FolderOpen className="w-[18px] h-[18px] text-[#7A7066] dark:text-[#A39A90] shrink-0" strokeWidth={1.5} />
             <span className="font-serif text-lg font-medium text-[#1C1917] dark:text-[#F5F0E8] truncate">
-              Study library and series
+              Study Library and Series
             </span>
             <span className="text-xs text-[#7A7066] dark:text-[#A39A90] tabular-nums shrink-0">
               {notes.length}
@@ -979,7 +979,7 @@ export default function LibraryView({
               {libraryDrawerOpen ? "Hide" : "Browse"}
             </span>
             <span className="hidden sm:inline">
-              {libraryDrawerOpen ? "Hide library" : "Open library"}
+              {libraryDrawerOpen ? "Hide Library" : "Open Library"}
             </span>
             {libraryDrawerOpen ? (
               <ChevronUp className="w-4 h-4" />
