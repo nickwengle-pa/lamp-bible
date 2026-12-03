@@ -22,6 +22,7 @@ import {
   BibleVerse,
 } from "@/lib/types";
 import { bibleHeaders } from "@/lib/client-api";
+import { pickBestEnglishVoice } from "@/lib/speech";
 
 const AUDIO_PREFS_KEY = "lamp_audio_bible_prefs_v1";
 const PLAYBACK_RATES = [0.75, 1, 1.25, 1.5, 1.75, 2] as const;
@@ -77,27 +78,6 @@ function formatClock(sec: number): string {
   const mins = Math.floor(total / 60);
   const rem = total % 60;
   return `${mins}:${rem.toString().padStart(2, "0")}`;
-}
-
-function pickBestEnglishVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
-  if (!voices.length) return null;
-  const english = voices.filter((v) => v.lang.toLowerCase().startsWith("en"));
-  const pool = english.length ? english : voices;
-  const ranked = [...pool].sort((a, b) => {
-    const score = (v: SpeechSynthesisVoice) => {
-      let s = 0;
-      const name = v.name.toLowerCase();
-      if (v.lang.toLowerCase() === "en-us") s += 10;
-      if (name.includes("natural") || name.includes("neural")) s += 30;
-      if (name.includes("samantha") || name.includes("ava") || name.includes("allison")) s += 20;
-      if (name.includes("aria") || name.includes("jenny") || name.includes("guy")) s += 18;
-      if (name.includes("google us english")) s += 16;
-      if (v.default) s += 5;
-      return s;
-    };
-    return score(b) - score(a);
-  });
-  return ranked[0] || null;
 }
 
 interface BibleAudioPlayerProps {

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   X,
   ChevronLeft,
@@ -17,6 +17,7 @@ import {
   Star,
   Bookmark,
   Volume2,
+  VolumeX,
   CheckSquare,
   Share2,
   Compass,
@@ -25,6 +26,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { LampTitleLockup } from "./LampBrand";
+import { pickBestEnglishVoice, speechSupported } from "@/lib/speech";
 
 export type GuideTargetTab =
   | "library"
@@ -49,6 +51,8 @@ interface GuideSlide {
   exampleText: string;
   tryTab?: GuideTargetTab;
   tryLabel?: string;
+  /** Spoken by the narrator. Written for the ear: no symbols or arrows. */
+  narration: string;
 }
 
 const SLIDES: GuideSlide[] = [
@@ -61,6 +65,8 @@ const SLIDES: GuideSlide[] = [
     exampleLabel: "Quick Tip — Install on Your Phone",
     exampleText:
       "On iPhone Safari tap Share → Add to Home Screen (or Chrome → Install App on Android) to get the golden Bible & Flame icon right on your home screen. Your notes sync automatically across all devices.",
+    narration:
+      "Welcome to Lamp. Your word is a lamp to my feet and a light to my path. Lamp is your home for Bible study. You can read in nine translations, study Greek and Hebrew words, follow a reading plan, and record Sunday sermons. Everything you save syncs to your account, so it's there on your phone and your computer. One tip before we start. To put Lamp on your home screen, open the Share button in Safari on iPhone and choose Add to Home Screen. On Android, open the Chrome menu and choose Install app.",
   },
   {
     id: "bible",
@@ -73,6 +79,8 @@ const SLIDES: GuideSlide[] = [
       "Tap John 1:1 → pick Gold or Sage to highlight just the text, type a personal margin note (adds a gold ★ star next to the verse), explore Explain / Deep Study / Related, or tap Share to save a square quote card.",
     tryTab: "bible",
     tryLabel: "Open Bible Reader",
+    narration:
+      "This is the Bible reader. Open it with Bible in the bottom bar on your phone, or the sidebar on a computer. Pick a translation along the top, like the E S V, N I V, N L T, the Berean Standard Bible, or the King James. Tap Listen if you'd like the chapter read aloud. Now tap any verse, and the verse study sheet slides up. Highlight it in gold, sage, sky, or rose. Type a margin note, and a small gold star appears beside the verse. Then dig in with four tabs: Explain, Original, Deep Study, and Related. Tap Share to turn the verse into a square quote card.",
   },
   {
     id: "words",
@@ -85,6 +93,8 @@ const SLIDES: GuideSlide[] = [
       "Open the Original tab on any verse and tap a word (or browse featured cards like Logos, Chesed, and Shalom in Words). Tap Hear to listen to the pronunciation, or search any English word or Strong's code like G3056.",
     tryTab: "words",
     tryLabel: "Explore Word Cards",
+    narration:
+      "Next is Words. Here you'll find word cards for key Greek and Hebrew words, like Logos, Chesed, Agape, and Shalom. Each card gives the meaning, the history behind the word, and key verses you can tap to read. Tap the speaker to hear how the word is pronounced. Use Lookup to search any English word, or a Strong's number like G 3 0 5 6. And when you're reading the Bible, the Original tab shows any verse word by word in its first language.",
   },
   {
     id: "guided",
@@ -97,6 +107,8 @@ const SLIDES: GuideSlide[] = [
       "Go to Words → Guided Study Builder, pick 'Study a Passage' or 'Struggling With Something', type 'Psalm 23' or 'Peace in anxiety', and Lamp generates a full outline with clickable Scripture links saved to your Library.",
     tryTab: "words",
     tryLabel: "Try Study Builder",
+    narration:
+      "At the top of the Words tab is the Guided Study Builder. Choose one of three paths: Study a Passage, Create a Lesson or Sermon, or Struggling With Something. Then type a passage like Psalm 23, or a need like peace in anxiety. Lamp writes a full study outline that reads the passage in its context. Every Scripture reference becomes a link you can tap, and the finished study is saved to your library.",
   },
   {
     id: "record",
@@ -109,6 +121,8 @@ const SLIDES: GuideSlide[] = [
       "Tap Record → Start Live Recording during church, tap Drop Timestamp when a quote stands out, or flip to Bible to highlight a passage (your mic keeps recording in the background!). When finished, tap Make study notes.",
     tryTab: "record",
     tryLabel: "Open Sermon Recorder",
+    narration:
+      "Tap Record in the bottom bar to capture a whole Sunday service, an hour or more. Lamp keeps your screen awake, and live captions can follow along as the pastor speaks. Add a title, the speaker, and a series if you like. When a line stands out, tap Drop Timestamp to mark the moment in your notes. You can even switch over to the Bible to read along. The recording keeps going, and a banner at the top brings you back. When the service ends, tap Make study notes. If you recorded on another device, you can upload the audio file instead.",
   },
   {
     id: "youtube-scan",
@@ -121,6 +135,8 @@ const SLIDES: GuideSlide[] = [
       "On phones, tap the top-right ☰ menu (or left sidebar on desktop) for YouTube Study and Scripture Scan. Paste any YouTube sermon URL for a complete outline, or point your camera at a printed Bible page.",
     tryTab: "youtube",
     tryLabel: "Try YouTube Study",
+    narration:
+      "Missed a Sunday? Open YouTube study from the Home screen, or from the menu in the top corner. Paste a sermon link, and set a start and end time to skip worship and announcements on a full livestream. Lamp writes structured notes with Scripture links and weekly takeaways. Right beside it is Scan a page. Open the camera or upload a photo of a printed Bible, a devotional, or a church bulletin. Lamp finds the passage, opens it in the reader, and explains its context.",
   },
   {
     id: "library",
@@ -133,10 +149,40 @@ const SLIDES: GuideSlide[] = [
       "Use the Scripture Selector on Home to jump to any Book, Chapter & Verse (or filter notes mentioning it). Open any saved note to check off weekly takeaways, ask Lamp follow-up questions, or replay this guide anytime in Settings.",
     tryTab: "library",
     tryLabel: "Go to My Library",
+    narration:
+      "Everything you save lands in your Library, right on the Home screen. Filter it by word studies, verses, sermons, YouTube, scans, or guides. Tap Jump to pick a book and chapter, then read it, or filter your notes to that passage. Open any note to check off its takeaways, or ask Lamp a follow-up question about it. To hear this tour again, tap Guide on the Home screen, or open it from Settings. That's the tour. Let's start studying.",
   },
 ];
 
 const AUTOPLAY_MS = 6500;
+/** Pause after the narrator finishes a slide before Auto-Play moves on. */
+const NARRATION_GAP_MS = 900;
+const NARRATOR_PREF_KEY = "lamp_guide_narrator_v1";
+
+function loadNarratorPref(): boolean {
+  try {
+    const saved = window.localStorage.getItem(NARRATOR_PREF_KEY);
+    return saved === null ? true : saved === "on";
+  } catch {
+    return true;
+  }
+}
+
+function saveNarratorPref(on: boolean) {
+  try {
+    window.localStorage.setItem(NARRATOR_PREF_KEY, on ? "on" : "off");
+  } catch {
+    // Private mode or blocked storage: the choice just won't be remembered.
+  }
+}
+
+/**
+ * Some browsers (Chrome with Google voices) cut off a single utterance after
+ * about 15 seconds, so each slide is spoken one sentence at a time.
+ */
+function splitSentences(text: string): string[] {
+  return text.match(/[^.!?]+[.!?]+["”]?|[^.!?]+$/g)?.map((t) => t.trim()).filter(Boolean) ?? [text];
+}
 
 function SlideVisual({ slideId }: { slideId: string }) {
   switch (slideId) {
@@ -391,16 +437,136 @@ export default function OnboardingGuideModal({
 }: OnboardingGuideModalProps) {
   const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [canSpeak, setCanSpeak] = useState(false);
+  const [narratorOn, setNarratorOn] = useState(true);
+  const [narrating, setNarrating] = useState(false);
+  // Set when the browser refuses to speak (for example iOS before any tap),
+  // so Auto-Play falls back to its timer instead of waiting forever.
+  const [narrationFailed, setNarrationFailed] = useState(false);
+  const voiceRef = useRef<SpeechSynthesisVoice | null>(null);
+  const playingRef = useRef(playing);
+  playingRef.current = playing;
+  // Mirrors `narrating` synchronously so timers can check it when they fire.
+  const narratingRef = useRef(false);
+  const setNarratingBoth = (value: boolean) => {
+    narratingRef.current = value;
+    setNarrating(value);
+  };
+
+  useEffect(() => {
+    const supported = speechSupported();
+    setCanSpeak(supported);
+    setNarratorOn(loadNarratorPref());
+    if (!supported) return;
+    const syncVoices = () => {
+      try {
+        voiceRef.current = pickBestEnglishVoice(window.speechSynthesis.getVoices());
+      } catch {
+        // ignore
+      }
+    };
+    syncVoices();
+    window.speechSynthesis.addEventListener?.("voiceschanged", syncVoices);
+    return () => {
+      window.speechSynthesis.removeEventListener?.("voiceschanged", syncVoices);
+    };
+  }, []);
 
   useEffect(() => {
     if (open) {
       setStep(0);
       setPlaying(false);
+      setNarrationFailed(false);
     }
   }, [open]);
 
+  const narrationDrivesAutoPlay = canSpeak && narratorOn && !narrationFailed;
+
+  // Narrator: speak the current slide whenever it changes.
   useEffect(() => {
-    if (!open || !playing) return;
+    if (!canSpeak) return;
+    const synth = window.speechSynthesis;
+    if (!open || !narratorOn) {
+      synth.cancel();
+      setNarratingBoth(false);
+      return;
+    }
+
+    let cancelled = false;
+    let advanceTimer: number | undefined;
+    const sentences = splitSentences(SLIDES[step].narration);
+    const voice = voiceRef.current;
+
+    synth.cancel();
+    synth.resume();
+    setNarratingBoth(true);
+
+    sentences.forEach((sentence, idx) => {
+      const utter = new SpeechSynthesisUtterance(sentence);
+      utter.lang = voice?.lang || "en-US";
+      if (voice) utter.voice = voice;
+      utter.rate = 0.98;
+      utter.onerror = (ev) => {
+        if (cancelled || ev.error === "canceled" || ev.error === "interrupted") return;
+        setNarratingBoth(false);
+        setNarrationFailed(true);
+      };
+      if (idx === sentences.length - 1) {
+        utter.onend = () => {
+          if (cancelled) return;
+          setNarratingBoth(false);
+          if (!playingRef.current) return;
+          advanceTimer = window.setTimeout(() => {
+            setStep((prev) => {
+              if (prev >= SLIDES.length - 1) {
+                setPlaying(false);
+                return prev;
+              }
+              return prev + 1;
+            });
+          }, NARRATION_GAP_MS);
+        };
+      }
+      synth.speak(utter);
+    });
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(advanceTimer);
+      synth.cancel();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, step, narratorOn, canSpeak]);
+
+  // If Auto-Play is pressed after the narrator already finished this slide,
+  // move on after a short pause rather than waiting for speech that won't come.
+  useEffect(() => {
+    if (!open || !playing || !narrationDrivesAutoPlay) return;
+    const timer = window.setTimeout(() => {
+      // Still speaking: the narrator advances the slide when it finishes.
+      if (narratingRef.current) return;
+      setStep((prev) => {
+        if (prev >= SLIDES.length - 1) {
+          setPlaying(false);
+          return prev;
+        }
+        return prev + 1;
+      });
+    }, NARRATION_GAP_MS * 2);
+    return () => window.clearTimeout(timer);
+    // Only when Auto-Play is switched on; slide changes restart the narrator.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing]);
+
+  const toggleNarrator = () => {
+    const next = !narratorOn;
+    setNarratorOn(next);
+    setNarrationFailed(false);
+    saveNarratorPref(next);
+  };
+
+  useEffect(() => {
+    if (!open || !playing || narrationDrivesAutoPlay) return;
     const timer = window.setInterval(() => {
       setStep((prev) => {
         if (prev >= SLIDES.length - 1) {
@@ -411,7 +577,7 @@ export default function OnboardingGuideModal({
       });
     }, AUTOPLAY_MS);
     return () => window.clearInterval(timer);
-  }, [open, playing]);
+  }, [open, playing, narrationDrivesAutoPlay]);
 
   useEffect(() => {
     if (!open) return;
@@ -482,14 +648,35 @@ export default function OnboardingGuideModal({
 
         {/* Header */}
         <div className="px-5 py-3 bg-[#FAF4E8] dark:bg-[#251E15] border-b border-[#E9D7B6] dark:border-[#3C301E] flex items-center justify-between gap-2 shrink-0">
-          <span className="text-[11px] font-medium text-[#9A6B24] dark:text-[#DFB164]">
-            {current.badge}
+          <span className="min-w-0 truncate text-[11px] font-medium text-[#9A6B24] dark:text-[#DFB164]">
+            {current.badge.split(" · ")[0]}
+            <span className="hidden sm:inline"> · {current.badge.split(" · ")[1]}</span>
           </span>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
+            {canSpeak && (
+              <button
+                type="button"
+                onClick={toggleNarrator}
+                aria-pressed={narratorOn}
+                title={narratorOn ? "Turn the narrator off" : "Turn the narrator on"}
+                className={`whitespace-nowrap px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border transition ${
+                  narratorOn
+                    ? "bg-[#F7EAD0] dark:bg-[#3A2D1B] border-[#9A6B24] dark:border-[#DFB164] text-[#7B531A] dark:text-[#DFB164]"
+                    : "bg-white/80 dark:bg-black/25 border-[#DFC9A3] dark:border-[#4A3A22] text-[#6B635B] dark:text-[#A39A90] hover:border-[#9A6B24]"
+                }`}
+              >
+                {narratorOn ? (
+                  <Volume2 className={`w-3.5 h-3.5 ${narrating ? "animate-pulse" : ""}`} />
+                ) : (
+                  <VolumeX className="w-3.5 h-3.5" />
+                )}
+                {narratorOn ? "Narrator on" : "Narrator off"}
+              </button>
+            )}
             <button
               type="button"
               onClick={togglePlay}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border transition ${
+              className={`whitespace-nowrap px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border transition ${
                 playing
                   ? "bg-[#9A6B24] text-white border-[#9A6B24]"
                   : "bg-white/80 dark:bg-black/25 border-[#DFC9A3] dark:border-[#4A3A22] text-[#7B531A] dark:text-[#DFB164] hover:border-[#9A6B24]"
