@@ -158,6 +158,12 @@ const AUTOPLAY_MS = 6500;
 /** Pause after the narrator finishes a slide before Auto-Play moves on. */
 const NARRATION_GAP_MS = 900;
 const NARRATOR_PREF_KEY = "lamp_guide_narrator_v1";
+/**
+ * Recorded narration lives in public/guide/audio/<slide id>.mp3, made with
+ * scripts/build-guide-audio.py (Kokoro, voice "af_heart"). Bump this after
+ * re-recording so browsers fetch the new files.
+ */
+const GUIDE_AUDIO_VERSION = "1";
 
 function loadNarratorPref(): boolean {
   try {
@@ -444,6 +450,9 @@ export default function OnboardingGuideModal({
   // so Auto-Play falls back to its timer instead of waiting forever.
   const [narrationFailed, setNarrationFailed] = useState(false);
   const voiceRef = useRef<SpeechSynthesisVoice | null>(null);
+  // One reused element: once a tap has started it, iPhone lets it keep playing
+  // as Auto-Play moves from slide to slide.
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const playingRef = useRef(playing);
   playingRef.current = playing;
   // Mirrors `narrating` synchronously so timers can check it when they fire.
@@ -480,60 +489,112 @@ export default function OnboardingGuideModal({
     }
   }, [open]);
 
-  const narrationDrivesAutoPlay = canSpeak && narratorOn && !narrationFailed;
+  const narrationDrivesAutoPlay = narratorOn && !narrationFailed;
 
-  // Narrator: speak the current slide whenever it changes.
+  // Narrator: play the recorded voice for the current slide whenever it
+  // changes. If the recording can't load, read the text with the browser's
+  // built-in voice instead.
   useEffect(() => {
-    if (!canSpeak) return;
-    const synth = window.speechSynthesis;
+    const synth = canSpeak ? window.speechSynthesis : null;
+    if (!audioRef.current) {
+      audioRef.current = new Audio();
+      audioRef.current.preload = "auto";
+    }
+    const audio = audioRef.current;
+
+    const stopAll = () => {
+      audio.onended = null;
+      audio.onerror = null;
+      audio.pause();
+      synth?.cancel();
+    };
+
     if (!open || !narratorOn) {
-      synth.cancel();
+      stopAll();
       setNarratingBoth(false);
       return;
     }
 
     let cancelled = false;
     let advanceTimer: number | undefined;
-    const sentences = splitSentences(SLIDES[step].narration);
-    const voice = voiceRef.current;
+    const slide = SLIDES[step];
 
-    synth.cancel();
-    synth.resume();
-    setNarratingBoth(true);
+    const finished = () => {
+      if (cancelled) return;
+      setNarratingBoth(false);
+      if (!playingRef.current) return;
+      advanceTimer = window.setTimeout(() => {
+        setStep((prev) => {
+          if (prev >= SLIDES.length - 1) {
+            setPlaying(false);
+            return prev;
+          }
+          return prev + 1;
+        });
+      }, NARRATION_GAP_MS);
+    };
 
-    sentences.forEach((sentence, idx) => {
-      const utter = new SpeechSynthesisUtterance(sentence);
-      utter.lang = voice?.lang || "en-US";
-      if (voice) utter.voice = voice;
-      utter.rate = 0.98;
-      utter.onerror = (ev) => {
-        if (cancelled || ev.error === "canceled" || ev.error === "interrupted") return;
-        setNarratingBoth(false);
-        setNarrationFailed(true);
-      };
-      if (idx === sentences.length - 1) {
-        utter.onend = () => {
-          if (cancelled) return;
-          setNarratingBoth(false);
-          if (!playingRef.current) return;
-          advanceTimer = window.setTimeout(() => {
-            setStep((prev) => {
-              if (prev >= SLIDES.length - 1) {
-                setPlaying(false);
-                return prev;
-              }
-              return prev + 1;
-            });
-          }, NARRATION_GAP_MS);
+    const failed = () => {
+      if (cancelled) return;
+      setNarratingBoth(false);
+      setNarrationFailed(true);
+    };
+
+    const speakWithBrowserVoice = () => {
+      if (cancelled) return;
+      if (!synth) return failed();
+      const sentences = splitSentences(slide.narration);
+      const voice = voiceRef.current;
+      synth.cancel();
+      synth.resume();
+      sentences.forEach((sentence, idx) => {
+        const utter = new SpeechSynthesisUtterance(sentence);
+        utter.lang = voice?.lang || "en-US";
+        if (voice) utter.voice = voice;
+        utter.rate = 0.98;
+        utter.onerror = (ev) => {
+          if (ev.error === "canceled" || ev.error === "interrupted") return;
+          failed();
         };
-      }
-      synth.speak(utter);
-    });
+        if (idx === sentences.length - 1) utter.onend = finished;
+        synth.speak(utter);
+      });
+    };
+
+    stopAll();
+    setNarratingBoth(true);
+    audio.onended = finished;
+    // The recording is missing or couldn't load: use the browser voice.
+    audio.onerror = speakWithBrowserVoice;
+    audio.src = `/guide/audio/${slide.id}.mp3?v=${GUIDE_AUDIO_VERSION}`;
+    audio.currentTime = 0;
+    audio
+      .play()
+      .then(() => {
+        // Sound is allowed now (for example after a tap), so Auto-Play can
+        // follow the narrator again.
+        if (!cancelled) setNarrationFailed(false);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        // NotAllowedError: the browser blocked sound until the person taps
+        // something (first open on iPhone). Auto-Play falls back to its timer.
+        if (err instanceof DOMException && err.name === "NotAllowedError") failed();
+        // Other failures (bad file, no decoder) are handled by onerror above.
+      });
+
+    // Warm the next slide's recording so it starts without a gap.
+    const nextSlide = SLIDES[step + 1];
+    if (nextSlide) {
+      const warm = new Audio();
+      warm.preload = "auto";
+      warm.src = `/guide/audio/${nextSlide.id}.mp3?v=${GUIDE_AUDIO_VERSION}`;
+    }
 
     return () => {
       cancelled = true;
       window.clearTimeout(advanceTimer);
-      synth.cancel();
+      stopAll();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, step, narratorOn, canSpeak]);
@@ -653,26 +714,24 @@ export default function OnboardingGuideModal({
             <span className="hidden sm:inline"> · {current.badge.split(" · ")[1]}</span>
           </span>
           <div className="flex items-center gap-1.5 shrink-0">
-            {canSpeak && (
-              <button
-                type="button"
-                onClick={toggleNarrator}
-                aria-pressed={narratorOn}
-                title={narratorOn ? "Turn the narrator off" : "Turn the narrator on"}
-                className={`whitespace-nowrap px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border transition ${
-                  narratorOn
-                    ? "bg-[#F7EAD0] dark:bg-[#3A2D1B] border-[#9A6B24] dark:border-[#DFB164] text-[#7B531A] dark:text-[#DFB164]"
-                    : "bg-white/80 dark:bg-black/25 border-[#DFC9A3] dark:border-[#4A3A22] text-[#6B635B] dark:text-[#A39A90] hover:border-[#9A6B24]"
-                }`}
-              >
-                {narratorOn ? (
-                  <Volume2 className={`w-3.5 h-3.5 ${narrating ? "animate-pulse" : ""}`} />
-                ) : (
-                  <VolumeX className="w-3.5 h-3.5" />
-                )}
-                {narratorOn ? "Narrator on" : "Narrator off"}
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={toggleNarrator}
+              aria-pressed={narratorOn}
+              title={narratorOn ? "Turn the narrator off" : "Turn the narrator on"}
+              className={`whitespace-nowrap px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border transition ${
+                narratorOn
+                  ? "bg-[#F7EAD0] dark:bg-[#3A2D1B] border-[#9A6B24] dark:border-[#DFB164] text-[#7B531A] dark:text-[#DFB164]"
+                  : "bg-white/80 dark:bg-black/25 border-[#DFC9A3] dark:border-[#4A3A22] text-[#6B635B] dark:text-[#A39A90] hover:border-[#9A6B24]"
+              }`}
+            >
+              {narratorOn ? (
+                <Volume2 className={`w-3.5 h-3.5 ${narrating ? "animate-pulse" : ""}`} />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5" />
+              )}
+              {narratorOn ? "Narrator on" : "Narrator off"}
+            </button>
             <button
               type="button"
               onClick={togglePlay}

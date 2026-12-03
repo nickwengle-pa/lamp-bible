@@ -45,7 +45,7 @@
 - `src/components/SermonRecorderView.tsx` — Live 60+ min sermon recorder with Wake Lock, captions, and Gemini Files API summarization
 - `src/components/AuthScreen.tsx` — Email/password (full password-manager autofill metadata) + Google OAuth 2.0 sign-in + `/privacy` link
 - `src/components/SettingsModal.tsx` — User profile, Beginner's Guide trigger, and Owner-only API keys, Invite Code, Registered Members directory, and AI Theology / Statement of Faith editor
-- `src/components/OnboardingGuideModal.tsx` — 7-screen interactive first-login walkthrough with a spoken narrator (browser speech, on/off remembered per device)
+- `src/components/OnboardingGuideModal.tsx` — 7-screen interactive first-login walkthrough with a spoken narrator: recorded Kokoro voice in `public/guide/audio/` (rebuild with `scripts/build-guide-audio.py`), browser speech as fallback, on/off remembered per device
 - `src/app/privacy/page.tsx` — Public Privacy Policy page (`https://lamp119.app/privacy`)
 - `src/components/VerseSearchModal.tsx` + `src/lib/verse-search.ts` — Offline "find a verse" search (header magnifier, `/` or Ctrl+K): fuzzy phrase search over public-domain BSB + KJV text in `public/search/*.json`, rebuilt with `node scripts/build-search-data.mjs`
 - `scripts/theology-eval.mjs` — Automated 25-question theological evaluation harness (`npm run test:theology`)
