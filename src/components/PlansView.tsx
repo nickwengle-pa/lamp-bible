@@ -15,6 +15,8 @@ import {
   RESILIENCE_START_FIELD,
   resiliencePlanDayRaw,
 } from "@/lib/resilience-data";
+import HairlineFigure from "./HairlineFigure";
+import lamplight from "@/lib/hairline/lamplight.js";
 
 interface PlansViewProps {
   onOpenPlan: (planId: string) => void;
@@ -66,6 +68,14 @@ export default function PlansView({ onOpenPlan }: PlansViewProps) {
           Walk a plan one day at a time. Your progress and journal sync across your devices.
         </p>
       </div>
+
+      <HairlineFigure
+        figure={lamplight}
+        play
+        surface="page"
+        crop={[88, 246]}
+        className="max-w-xl mx-auto"
+      />
 
       <ul className="space-y-3">
         {plans.map((plan) => {

@@ -5,6 +5,8 @@ import { Mail, Lock, User, Church, Ticket, Loader2, AlertCircle, Sparkles } from
 import { UserProfile } from "@/lib/types";
 import { LampTitleLockup } from "./LampBrand";
 import { authErrorMessage } from "@/lib/auth-errors";
+import HairlineFigure from "./HairlineFigure";
+import lamplight from "@/lib/hairline/lamplight.js";
 
 interface AuthScreenProps {
   userCount: number;
@@ -125,6 +127,7 @@ export default function AuthScreen({
     <div className="min-h-screen w-full max-w-full overflow-x-clip flex items-center justify-center bg-[#FAF7F2] dark:bg-[#141210] px-4 py-8 sm:py-10">
       <div className="w-full max-w-md rounded-3xl bg-[#FDFCFA] dark:bg-[#1D1A17] border border-[#E6DCCB] dark:border-[#2F2A24] p-6 sm:p-9 shadow-xl space-y-6">
         <div className="flex flex-col items-center text-center">
+          <HairlineFigure figure={lamplight} play crop={[88, 246]} className="-mx-2 mb-4" />
           <LampTitleLockup size="md" subtitle="Bible study and word notes" />
           <p className="font-serif italic text-sm text-[#6B635B] dark:text-[#A39A90] mt-3">
             &ldquo;Your word is a lamp to my feet and a light to my path.&rdquo; — Psalm 119:105
