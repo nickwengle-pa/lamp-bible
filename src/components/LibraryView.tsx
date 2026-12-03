@@ -64,6 +64,9 @@ interface LibraryViewProps {
     tab: "plans" | "words" | "record" | "youtube" | "bible" | "scan"
   ) => void;
   onOpenGuide?: () => void;
+  /** Last chapter read on this device, e.g. "John 3"; null before any reading. */
+  continueReading?: string | null;
+  onContinueReading?: () => void;
 }
 
 const SOURCE_META: Record<
@@ -154,6 +157,8 @@ export default function LibraryView({
   onConsumedReopenJournal,
   onQuickNavigate,
   onOpenGuide,
+  continueReading = null,
+  onContinueReading,
 }: LibraryViewProps) {
   const [search, setSearch] = useState("");
   const localNow = useLocalClock();
@@ -840,6 +845,27 @@ export default function LibraryView({
               <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
             </span>
           </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={onContinueReading ?? (() => onQuickNavigate("bible"))}
+          className="w-full flex items-center gap-3 px-4 h-14 rounded-2xl bg-[#FDFCFA] dark:bg-[#1D1A17] border border-[#1C1917]/[0.08] dark:border-[#F5F0E8]/[0.08] text-left hover:bg-[#F5EFE5] dark:hover:bg-[#25201B] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B88435]/50"
+        >
+          <BookOpen
+            className="w-[18px] h-[18px] shrink-0 text-[#7A7066] dark:text-[#A39A90]"
+            strokeWidth={1.5}
+          />
+          <span className="flex-1 min-w-0 text-sm font-medium text-[#1C1917] dark:text-[#F5F0E8] truncate">
+            {continueReading ? "Continue reading" : "Open the Bible"}
+          </span>
+          <span className="font-serif text-base text-[#9A6B24] dark:text-[#DFB164] shrink-0">
+            {continueReading ?? "John 1"}
+          </span>
+          <ChevronRight
+            className="w-4 h-4 shrink-0 text-[#B5AA9C] dark:text-[#6B635B]"
+            strokeWidth={1.5}
+          />
         </button>
 
         <div className="rounded-2xl bg-[#FDFCFA] dark:bg-[#1D1A17] border border-[#1C1917]/[0.08] dark:border-[#F5F0E8]/[0.08] overflow-hidden">

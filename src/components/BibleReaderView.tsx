@@ -98,6 +98,12 @@ interface BibleReaderViewProps {
   onSaveVerseNote: (note: Partial<StudyNote>) => Promise<StudyNote | null>;
   onOpenSettings: () => void;
   embedded?: boolean;
+  /** Called whenever the reader moves to another chapter or translation. */
+  onLocationChange?: (location: {
+    book: string;
+    chapter: number;
+    translation: string;
+  }) => void;
   onExpandFullScreen?: (location: {
     book: string;
     chapter: number;
@@ -160,6 +166,7 @@ export default function BibleReaderView({
   onSaveVerseNote,
   onOpenSettings,
   embedded = false,
+  onLocationChange,
   onExpandFullScreen,
   returnToLibraryNote = null,
   onReturnToLibraryNote,
@@ -176,6 +183,12 @@ export default function BibleReaderView({
   const [activeHighlight, setActiveHighlight] = useState<number | undefined>(
     highlightVerse
   );
+
+  useEffect(() => {
+    onLocationChange?.({ book, chapter, translation });
+    // Report only real moves; the callback identity changes every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book, chapter, translation]);
 
   const [chapterData, setChapterData] = useState<BibleChapterResponse | null>(
     null

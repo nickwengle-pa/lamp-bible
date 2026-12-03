@@ -125,6 +125,36 @@ export default function VesselApp() {
     translation?: string;
   }>({ book: "John", chapter: 1, verse: 1 });
 
+  // Last chapter read on this device, shown as "Continue reading" on Home
+  const [lastRead, setLastRead] = useState<{ book: string; chapter: number } | null>(
+    null
+  );
+
+  const handleReaderLocationChange = (loc: {
+    book: string;
+    chapter: number;
+    translation: string;
+  }) => {
+    setBibleTarget((prev) =>
+      prev.book === loc.book &&
+      prev.chapter === loc.chapter &&
+      prev.translation === loc.translation
+        ? prev
+        : { book: loc.book, chapter: loc.chapter, translation: loc.translation }
+    );
+    setLastRead((prev) =>
+      prev && prev.book === loc.book && prev.chapter === loc.chapter
+        ? prev
+        : { book: loc.book, chapter: loc.chapter }
+    );
+    if (!user) return;
+    try {
+      window.localStorage.setItem(`lamp_last_read_v1_${user.id}`, JSON.stringify(loc));
+    } catch {
+      // ignore storage errors
+    }
+  };
+
   // Remembers the Study Library note the user jumped from so they can return in 1 tap
   const [returnLibraryNote, setReturnLibraryNote] = useState<{
     id: string;
@@ -165,6 +195,29 @@ export default function VesselApp() {
       const scoped = loadSettings(user.id, user.role);
       setSettings(scoped);
       document.documentElement.classList.toggle("dark", scoped.theme === "dark");
+
+      // Resume the Bible reader where this user left off on this device
+      try {
+        const saved = window.localStorage.getItem(`lamp_last_read_v1_${user.id}`);
+        if (saved) {
+          const loc = JSON.parse(saved) as {
+            book?: unknown;
+            chapter?: unknown;
+            translation?: unknown;
+          };
+          if (typeof loc.book === "string" && typeof loc.chapter === "number") {
+            setBibleTarget({
+              book: loc.book,
+              chapter: loc.chapter,
+              translation:
+                typeof loc.translation === "string" ? loc.translation : undefined,
+            });
+            setLastRead({ book: loc.book, chapter: loc.chapter });
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
 
       // Show interactive Beginner's Guide automatically on a user's first login on this device
       try {
@@ -859,36 +912,12 @@ export default function VesselApp() {
                 onConsumedReopenJournal={() => setReopenJournalOnOpen(false)}
                 onQuickNavigate={(tab) => goToTab(tab)}
                 onOpenGuide={() => setGuideOpen(true)}
+                continueReading={
+                  lastRead ? `${lastRead.book} ${lastRead.chapter}` : null
+                }
+                onContinueReading={() => goToTab("bible")}
               />
 
-              {!selectedNoteId && configLoaded && (
-                <section className="max-w-5xl mx-auto mt-2 sm:mt-4 pt-4 sm:pt-8 border-t border-[#E6DCCB] dark:border-[#2A2520] pb-16">
-                  <div className="mb-3 sm:mb-4">
-                    <h2 className="font-serif text-xl sm:text-3xl font-medium tracking-tight">
-                      Bible reader
-                    </h2>
-                  </div>
-                  <BibleReaderView
-                    embedded
-                    settings={effectiveSettings}
-                    initialBook={bibleTarget.book}
-                    initialChapter={bibleTarget.chapter}
-                    initialTranslation={bibleTarget.translation}
-                    highlightVerse={bibleTarget.verse}
-                    notes={notes}
-                    highlights={highlights}
-                    onSaveHighlight={handleSaveHighlight}
-                    onDeleteHighlight={handleDeleteHighlight}
-                    onOpenLibraryNote={handleOpenLibraryNote}
-                    onSaveVerseNote={handleSaveManualNote}
-                    onOpenSettings={() => setSettingsOpen(true)}
-                    onExpandFullScreen={(loc) => {
-                      setBibleTarget(loc);
-                      setActiveTab("bible");
-                    }}
-                  />
-                </section>
-              )}
             </>
           )}
 
@@ -971,6 +1000,7 @@ export default function VesselApp() {
               onOpenLibraryNote={handleOpenLibraryNote}
               onSaveVerseNote={handleSaveManualNote}
               onOpenSettings={() => setSettingsOpen(true)}
+              onLocationChange={handleReaderLocationChange}
               returnToLibraryNote={returnLibraryNote}
               onReturnToLibraryNote={handleReturnToLibraryNote}
               onDismissReturnLibraryNote={() => setReturnLibraryNote(null)}
