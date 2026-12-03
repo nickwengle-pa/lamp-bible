@@ -634,9 +634,6 @@ export default function SermonRecorderView({
       if (settings.geminiApiKey.trim()) {
         headers["x-gemini-api-key"] = settings.geminiApiKey.trim();
       }
-      if (settings.geminiModel.trim()) {
-        headers["x-gemini-model"] = settings.geminiModel.trim();
-      }
 
       const res = await fetch("/api/ai/sermon", {
         method: "POST",

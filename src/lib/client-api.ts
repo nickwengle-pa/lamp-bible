@@ -9,19 +9,10 @@ function scopedSettingsKey(userId: string): string {
 
 export const DEFAULT_SETTINGS: AppSettings = {
   geminiApiKey: "",
-  geminiModel: "",
   esvApiKey: "",
   defaultTranslation: "",
   theme: "light",
 };
-
-const LEGACY_MODELS = new Set([
-  "gemini-3.8-pro",
-  "gemini-2.5-flash",
-  "gemini-2.0-flash",
-  "gemini-1.5-flash",
-  "gemini-1.5-pro",
-]);
 
 export function loadThemePreference(): "light" | "dark" {
   if (typeof window === "undefined") return "light";
@@ -57,13 +48,9 @@ export function loadSettings(
     const scopedRaw = window.localStorage.getItem(scopedSettingsKey(userId));
     if (scopedRaw) {
       const parsed = { ...base, ...JSON.parse(scopedRaw) } as AppSettings;
-      if (LEGACY_MODELS.has(parsed.geminiModel)) {
-        parsed.geminiModel = "";
-      }
       if (userRole !== "admin") {
         parsed.geminiApiKey = "";
         parsed.esvApiKey = "";
-        parsed.geminiModel = "";
       }
       return parsed;
     }
@@ -73,12 +60,6 @@ export function loadSettings(
       const legacyRaw = window.localStorage.getItem(LEGACY_SETTINGS_KEY);
       if (legacyRaw) {
         const parsed = { ...base, ...JSON.parse(legacyRaw) } as AppSettings;
-        if (
-          LEGACY_MODELS.has(parsed.geminiModel) ||
-          parsed.geminiModel === "gemini-flash-lite-latest"
-        ) {
-          parsed.geminiModel = "";
-        }
         window.localStorage.setItem(
           scopedSettingsKey(userId),
           JSON.stringify(parsed)
@@ -109,10 +90,7 @@ export function aiHeaders(settings: AppSettings): Record<string, string> {
   if (settings.geminiApiKey.trim()) {
     headers["x-gemini-api-key"] = settings.geminiApiKey.trim();
   }
-  // Only send x-gemini-model when an explicit override is chosen so server GEMINI_MODEL applies by default
-  if (settings.geminiModel.trim()) {
-    headers["x-gemini-model"] = settings.geminiModel.trim();
-  }
+  // The AI model is set app-wide by the Owner on the server, so no model header is sent.
   return headers;
 }
 

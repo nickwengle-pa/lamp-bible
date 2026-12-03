@@ -88,6 +88,12 @@ export default function SettingsModal({
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [models, setModels] = useState(FALLBACK_GEMINI_MODELS);
   const [loadingModels, setLoadingModels] = useState(false);
+  // App-wide AI model (Owner only, stored on the server). "" = server default.
+  const [appModel, setAppModel] = useState("");
+  const [appModelDraft, setAppModelDraft] = useState("");
+  const [serverDefaultModel, setServerDefaultModel] = useState("");
+  const [savingModel, setSavingModel] = useState(false);
+  const [modelMsg, setModelMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{
     ok: boolean;
@@ -114,10 +120,17 @@ export default function SettingsModal({
       if (res.ok) {
         const data = (await res.json()) as {
           models?: { id: string; label: string }[];
+          appModel?: string;
+          serverDefault?: string;
         };
         if (Array.isArray(data.models) && data.models.length > 0) {
           setModels(data.models);
         }
+        if (typeof data.appModel === "string") {
+          setAppModel(data.appModel);
+          setAppModelDraft(data.appModel);
+        }
+        if (data.serverDefault) setServerDefaultModel(data.serverDefault);
       }
     } catch {
       // Keep fallback
@@ -135,6 +148,7 @@ export default function SettingsModal({
     setTheologyDraft(theologyNotes || "");
     setProfileMsg(null);
     setTheologyMsg(null);
+    setModelMsg(null);
     if (open && user?.role === "admin") {
       fetchAvailableModels(settings);
     }
@@ -169,6 +183,39 @@ export default function SettingsModal({
       }
     } finally {
       setRemovingMemberId(null);
+    }
+  };
+
+  const handleSaveAppModel = async () => {
+    if (!user || user.role !== "admin") return;
+    setSavingModel(true);
+    setModelMsg(null);
+    try {
+      const res = await fetch("/api/ai/models", {
+        method: "PUT",
+        headers: aiHeaders(draft),
+        body: JSON.stringify({ model: appModelDraft }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        appModel?: string;
+        serverDefault?: string;
+        error?: string;
+      };
+      if (res.ok && typeof data.appModel === "string") {
+        setAppModel(data.appModel);
+        setAppModelDraft(data.appModel);
+        if (data.serverDefault) setServerDefaultModel(data.serverDefault);
+        setModelMsg({
+          ok: true,
+          text: `Everyone now uses ${data.appModel || data.serverDefault || "the server default"}.`,
+        });
+      } else {
+        setModelMsg({ ok: false, text: data.error || "Could not save the model." });
+      }
+    } catch {
+      setModelMsg({ ok: false, text: "Network error while saving the model." });
+    } finally {
+      setSavingModel(false);
     }
   };
 
@@ -563,39 +610,65 @@ export default function SettingsModal({
                 )}
               </div>
 
-              {/* Model Selection */}
+              {/* App-Wide AI Model (stored on the server, applies to every member) */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-sm font-medium block">Gemini Model</label>
+                  <label className="text-sm font-medium block">AI Model for Everyone</label>
                   <button
                     type="button"
                     onClick={() => fetchAvailableModels(draft)}
                     disabled={loadingModels}
                     className="text-xs text-[#9A6B24] dark:text-[#DFB164] hover:underline disabled:opacity-50"
                   >
-                    {loadingModels ? "Loading models..." : "Refresh live models"}
+                    {loadingModels ? "Loading Models..." : "Refresh Models"}
                   </button>
                 </div>
-                <select
-                  value={draft.geminiModel}
-                  onChange={(e) =>
-                    setDraft({ ...draft, geminiModel: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-[#DFD5C5] dark:border-[#36302A] bg-white dark:bg-[#141210] px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#B88435]/50"
-                >
-                  <option value="">Server Default (Recommended)</option>
-                  {models.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.label}
+                <div className="flex gap-2">
+                  <select
+                    value={appModelDraft}
+                    onChange={(e) => {
+                      setAppModelDraft(e.target.value);
+                      setModelMsg(null);
+                    }}
+                    className="flex-1 min-w-0 rounded-xl border border-[#DFD5C5] dark:border-[#36302A] bg-white dark:bg-[#141210] px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#B88435]/50"
+                  >
+                    <option value="">
+                      Server Default{serverDefaultModel ? ` (${serverDefaultModel})` : ""}
                     </option>
-                  ))}
-                  {draft.geminiModel &&
-                    !models.some((m) => m.id === draft.geminiModel) && (
-                      <option value={draft.geminiModel}>
-                        {draft.geminiModel}
+                    {models.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.label}
                       </option>
-                    )}
-                </select>
+                    ))}
+                    {appModelDraft &&
+                      !models.some((m) => m.id === appModelDraft) && (
+                        <option value={appModelDraft}>{appModelDraft}</option>
+                      )}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={handleSaveAppModel}
+                    disabled={savingModel || appModelDraft === appModel}
+                    className="px-3.5 py-2.5 rounded-xl bg-[#1C1917] hover:bg-[#322C27] dark:bg-[#DFB164] dark:text-[#141210] text-white text-sm font-semibold disabled:opacity-50 transition"
+                  >
+                    {savingModel ? "Saving..." : "Apply"}
+                  </button>
+                </div>
+                {modelMsg ? (
+                  <p
+                    className={`text-xs ${
+                      modelMsg.ok
+                        ? "text-emerald-700 dark:text-emerald-400"
+                        : "text-red-700 dark:text-red-300"
+                    }`}
+                  >
+                    {modelMsg.text}
+                  </p>
+                ) : (
+                  <p className="text-xs text-[#6B635B] dark:text-[#A39A90] leading-relaxed">
+                    Changes the model for every member right away, no redeploy. Flash-Lite gets the most free requests a day; Pro models have much lower free limits.
+                  </p>
+                )}
               </div>
 
               {/* ESV Bible API Token */}
