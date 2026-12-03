@@ -61,7 +61,7 @@ interface LibraryViewProps {
   reopenJournalOnOpen?: boolean;
   onConsumedReopenJournal?: () => void;
   onQuickNavigate: (
-    tab: "plans" | "words" | "record" | "youtube" | "bible" | "scan"
+    tab: "plans" | "words" | "guided" | "record" | "youtube" | "bible" | "scan"
   ) => void;
   onOpenGuide?: () => void;
   /** Last chapter read on this device, e.g. "John 3"; null before any reading. */
@@ -880,6 +880,13 @@ export default function LibraryView({
                   onClick: () => onQuickNavigate("words"),
                 },
                 {
+                  id: "guided",
+                  icon: Sparkles,
+                  title: "Guided Study",
+                  detail: "Build a Study",
+                  onClick: () => onQuickNavigate("guided"),
+                },
+                {
                   id: "plans",
                   icon: CalendarCheck,
                   title: "Reading Plans",
@@ -924,7 +931,7 @@ export default function LibraryView({
                   onClick={item.onClick}
                   className={`flex items-center gap-3 px-3 sm:px-4 h-14 text-left hover:bg-[#F5EFE5] dark:hover:bg-[#25201B] transition-colors focus-visible:outline-none focus-visible:bg-[#F5EFE5] dark:focus-visible:bg-[#25201B] ${
                     i >= 2 ? "border-t border-[#1C1917]/[0.06] dark:border-[#F5F0E8]/[0.06]" : ""
-                  } ${i % 2 === 0 ? "border-r border-r-[#1C1917]/[0.06] dark:border-r-[#F5F0E8]/[0.06]" : ""}`}
+                  } ${item.id === "library" ? "col-span-2" : ""} ${i % 2 === 0 && item.id !== "library" ? "border-r border-r-[#1C1917]/[0.06] dark:border-r-[#F5F0E8]/[0.06]" : ""}`}
                 >
                   <Icon
                     className="w-[18px] h-[18px] shrink-0 text-[#7A7066] dark:text-[#A39A90]"

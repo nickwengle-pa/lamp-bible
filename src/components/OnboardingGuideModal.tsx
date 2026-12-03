@@ -31,6 +31,7 @@ import { pickBestEnglishVoice, speechSupported } from "@/lib/speech";
 export type GuideTargetTab =
   | "library"
   | "words"
+  | "guided"
   | "bible"
   | "record"
   | "youtube"
@@ -104,11 +105,11 @@ const SLIDES: GuideSlide[] = [
       "Need a personal Bible study, small-group lesson outline, or biblical encouragement for a tough week? Lamp builds context-faithful study guides grounded in historical-grammatical hermeneutics.",
     exampleLabel: "Try This Example",
     exampleText:
-      "Go to Words → Guided Study Builder, pick 'Study a Passage' or 'Struggling With Something', type 'Psalm 23' or 'Peace in anxiety', and Lamp generates a full outline with clickable Scripture links saved to your Library.",
-    tryTab: "words",
-    tryLabel: "Try Study Builder",
+      "Open Guided Study from Home or the menu, pick 'Study a Passage' or 'Struggling With Something', type 'Psalm 23' or 'Peace in anxiety', and Lamp generates a full outline with clickable Scripture links saved to your Library.",
+    tryTab: "guided",
+    tryLabel: "Try Guided Study",
     narration:
-      "At the top of the Words tab is the Guided Study Builder. Choose one of three paths: Study a Passage, Create a Lesson or Sermon, or Struggling With Something. Then type a passage like Psalm 23, or a need like peace in anxiety. Lamp writes a full study outline that reads the passage in its context. Every Scripture reference becomes a link you can tap, and the finished study is saved to your library.",
+      "Guided Study has its own place now. Open it from Home, or from the menu. Choose one of three paths: Study a Passage, Create a Lesson or Sermon, or Struggling With Something. Then type a passage like Psalm 23, or a need like peace in anxiety. Lamp writes a full study outline that reads the passage in its context. Every Scripture reference becomes a link you can tap, and the finished study is saved to your library.",
   },
   {
     id: "record",
@@ -163,7 +164,7 @@ const NARRATOR_PREF_KEY = "lamp_guide_narrator_v1";
  * scripts/build-guide-audio.py (Kokoro, voice "af_heart"). Bump this after
  * re-recording so browsers fetch the new files.
  */
-const GUIDE_AUDIO_VERSION = "1";
+const GUIDE_AUDIO_VERSION = "2";
 
 function loadNarratorPref(): boolean {
   try {
