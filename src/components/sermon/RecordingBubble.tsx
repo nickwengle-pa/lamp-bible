@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Pause, Play, Save, Sparkles, Moon, Mic, GripVertical, AlertTriangle } from "lucide-react";
+import { Pause, Play, Save, Sparkles, Moon, Mic, GripVertical, AlertTriangle, Trash2 } from "lucide-react";
 import { BUBBLE_POSITION_KEY } from "./record-prefs";
 
 interface RecordingBubbleProps {
@@ -17,6 +17,8 @@ interface RecordingBubbleProps {
   onSave: () => void;
   /** Stop and make the study notes. */
   onFinalize: () => void;
+  /** Stop and throw the recording away. */
+  onCancel: () => void;
   onDim: () => void;
 }
 
@@ -63,11 +65,12 @@ export default function RecordingBubble({
   onTogglePause,
   onSave,
   onFinalize,
+  onCancel,
   onDim,
 }: RecordingBubbleProps) {
   const [pos, setPos] = useState<Point | null>(null);
   const [open, setOpen] = useState(false);
-  const [confirm, setConfirm] = useState<"save" | "finalize" | null>(null);
+  const [confirm, setConfirm] = useState<"save" | "finalize" | "cancel" | null>(null);
   const dragRef = useRef<{ startX: number; startY: number; origin: Point; moved: boolean } | null>(null);
 
   useEffect(() => {
@@ -156,7 +159,9 @@ export default function RecordingBubble({
               <p className="px-1 text-xs text-[#3F3A35] dark:text-[#D5CBC0]">
                 {confirm === "save"
                   ? "Stop recording and keep it on this device?"
-                  : "Stop recording and make the study notes now?"}
+                  : confirm === "finalize"
+                  ? "Stop recording and make the study notes now?"
+                  : "Delete this recording and its notes? This can't be undone."}
               </p>
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -173,11 +178,16 @@ export default function RecordingBubble({
                     setConfirm(null);
                     setOpen(false);
                     if (which === "save") onSave();
-                    else onFinalize();
+                    else if (which === "finalize") onFinalize();
+                    else onCancel();
                   }}
                   className={`${action} bg-rose-600 hover:bg-rose-700 text-white`}
                 >
-                  {confirm === "save" ? "Yes, Save" : "Yes, Finalize"}
+                  {confirm === "save"
+                    ? "Yes, Save"
+                    : confirm === "finalize"
+                    ? "Yes, Finalize"
+                    : "Yes, Discard"}
                 </button>
               </div>
             </>
@@ -220,6 +230,14 @@ export default function RecordingBubble({
                   Finalize
                 </button>
               </div>
+              <button
+                type="button"
+                onClick={() => setConfirm("cancel")}
+                className={`${action} w-full text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40`}
+              >
+                <Trash2 className="w-4 h-4" />
+                Cancel Recording
+              </button>
               {onOpenRecorder && (
                 <button
                   type="button"
