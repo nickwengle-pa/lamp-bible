@@ -1049,6 +1049,7 @@ export default function VesselApp() {
               onOpenSettings={() => setSettingsOpen(true)}
               isVisible={activeTab === "record"}
               onShowRecorder={() => setActiveTab("record")}
+              onGoHome={() => setActiveTab("library")}
               onRecordingStatusChange={setRecorderStatus}
             />
           </div>

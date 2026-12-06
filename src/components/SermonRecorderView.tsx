@@ -68,6 +68,8 @@ interface SermonRecorderViewProps {
   isVisible?: boolean;
   /** Brings the Record tab back on screen (used by the floating bubble). */
   onShowRecorder?: () => void;
+  /** Goes to the Home screen (after a recording is cancelled). */
+  onGoHome?: () => void;
   onRecordingStatusChange?: (status: {
     isRecording: boolean;
     isPaused: boolean;
@@ -148,6 +150,7 @@ export default function SermonRecorderView({
   onOpenSettings,
   isVisible = true,
   onShowRecorder,
+  onGoHome,
   onRecordingStatusChange,
 }: SermonRecorderViewProps) {
   const [title, setTitle] = useState("");
@@ -211,6 +214,9 @@ export default function SermonRecorderView({
   const analyserRef = useRef<AnalyserNode | null>(null);
   /** True once the person (not the phone) has asked the recording to stop. */
   const userStopRef = useRef(false);
+  /** Cancel Recording pressed: throw this recording away instead of keeping it. */
+  const cancelledRef = useRef(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const speechFailsRef = useRef(0);
   const speechRetryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -536,6 +542,7 @@ export default function SermonRecorderView({
     setMicProblem(false);
     quietConfirmedRef.current = quietConfirmed;
     userStopRef.current = false;
+    cancelledRef.current = false;
     speechFailsRef.current = 0;
     try {
       // Phones clean up microphone audio as if it were a phone call, which
@@ -617,7 +624,7 @@ export default function SermonRecorderView({
 
       chunksRef.current = [];
       recorder.ondataavailable = (e) => {
-        if (e.data.size === 0) return;
+        if (e.data.size === 0 || cancelledRef.current) return;
         chunksRef.current.push(e.data);
         const id = recSessionIdRef.current;
         if (!id) return;
@@ -630,6 +637,20 @@ export default function SermonRecorderView({
         });
       };
       recorder.onstop = () => {
+        if (cancelledRef.current) {
+          // Cancelled: keep nothing, not even the on-device backup.
+          chunksRef.current = [];
+          if (recSessionIdRef.current) {
+            deleteRecordingSession(recSessionIdRef.current);
+            recSessionIdRef.current = null;
+          }
+          setBackupActive(false);
+          cleanupAudioResources();
+          setMicProblem(false);
+          setDimmed(false);
+          setSeconds(0);
+          return;
+        }
         const mime = recorder.mimeType || sessionMime;
         const blob = new Blob(chunksRef.current, { type: mime });
         if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
@@ -748,6 +769,25 @@ export default function SermonRecorderView({
     setAudioFileName(null);
     setSeconds(0);
     if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  /** Cancel Recording: discard the audio, captions and notes, then go Home. */
+  const cancelRecording = () => {
+    setConfirmCancel(false);
+    setPendingFinalize(false);
+    cancelledRef.current = true;
+    stopRecording();
+    setTitle("");
+    setSpeaker("");
+    setChurch("");
+    setSeries("");
+    applyNotesHtml("");
+    setLiveTranscript("");
+    setInterimCaption("");
+    setQuietReminder(false);
+    setError(null);
+    clearSermonDraft(userId);
+    onGoHome?.();
   };
 
   /** Finalize: stop the recording, then make the study notes straight away. */
@@ -1022,8 +1062,46 @@ export default function SermonRecorderView({
           onTogglePause={togglePause}
           onSave={stopRecording}
           onFinalize={finalizeRecording}
+          onCancel={cancelRecording}
           onDim={() => setDimmed(true)}
         />
+      )}
+
+      {confirmCancel && isRecording && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="cancel-recording-title"
+          className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-[2px] lamp-fade-in"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setConfirmCancel(false);
+          }}
+        >
+          <div className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl bg-[#FDFCFA] dark:bg-[#1D1A17] border-t sm:border border-[#E6DCCB] dark:border-[#2F2A24] shadow-2xl px-5 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-5 lamp-sheet-up">
+            <h2 id="cancel-recording-title" className="font-serif text-xl font-medium">
+              Cancel This Recording?
+            </h2>
+            <p className="mt-1.5 text-sm text-[#6B635B] dark:text-[#A39A90]">
+              The audio, captions and notes from this recording are deleted and can&apos;t be brought back.
+            </p>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmCancel(false)}
+                className="h-12 rounded-2xl border border-[#DFD5C5] dark:border-[#36302A] text-sm font-semibold"
+              >
+                Keep Recording
+              </button>
+              <button
+                type="button"
+                onClick={cancelRecording}
+                className="h-12 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold"
+              >
+                Yes, Discard
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {isRecording && dimmed && (
@@ -1183,6 +1261,14 @@ export default function SermonRecorderView({
                   <Moon className="w-4 h-4" />
                   Dim Screen
                 </button>
+
+                <button
+                  onClick={() => setConfirmCancel(true)}
+                  className="basis-full sm:basis-auto px-4 py-2.5 rounded-2xl text-sm font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 inline-flex items-center justify-center gap-2 transition"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  Cancel Recording
+                </button>
               </>
             )}
           </div>
@@ -1223,25 +1309,25 @@ export default function SermonRecorderView({
                 </p>
                 <audio controls src={audioUrl} className="w-full h-8" />
               </div>
-              <a
-                href={audioUrl}
-                download={`sermon-${new Date().toISOString().slice(0, 10)}.${audioExtension(
-                  audioBlob?.type || "audio/webm"
-                )}`}
-                className="p-2 rounded-lg text-[#7B531A] dark:text-[#DFB164] hover:bg-[#F2ECE1] dark:hover:bg-[#2A2520] transition"
-                title="Download audio"
-                aria-label="Download audio"
-              >
-                <Download className="w-4 h-4" />
-              </a>
-              <button
-                onClick={clearAudio}
-                aria-label="Remove audio"
-                className="p-2 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
-                title="Remove audio"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
+              <div className="flex w-full sm:w-auto gap-2">
+                <a
+                  href={audioUrl}
+                  download={`sermon-${new Date().toISOString().slice(0, 10)}.${audioExtension(
+                    audioBlob?.type || "audio/webm"
+                  )}`}
+                  className="flex-1 sm:flex-none h-10 px-3.5 rounded-xl border border-[#DFD5C5] dark:border-[#36302A] text-xs font-semibold text-[#7B531A] dark:text-[#DFB164] hover:bg-[#F2ECE1] dark:hover:bg-[#2A2520] inline-flex items-center justify-center gap-1.5 transition"
+                >
+                  <Download className="w-4 h-4" />
+                  Download
+                </a>
+                <button
+                  onClick={clearAudio}
+                  className="flex-1 sm:flex-none h-10 px-3.5 rounded-xl border border-rose-200 dark:border-rose-900 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 inline-flex items-center justify-center gap-1.5 transition"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  Delete
+                </button>
+              </div>
             </div>
           )}
         </div>
