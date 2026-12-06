@@ -8,6 +8,7 @@ import {
   isGeminiFileName,
   isGeminiFileUri,
 } from "@/lib/gemini-files";
+import { buildTranscriptPrompt } from "@/lib/sermon-transcript";
 
 /**
  * Second step of sermon processing: a plain-text transcript of the uploaded
@@ -60,10 +61,10 @@ export async function POST(request: Request) {
       parts: [
         { fileData: { mimeType, fileUri: body.fileUri } },
         {
-          text: "Transcribe this sermon recording into clean, readable English paragraphs. Keep the speaker's words exactly as preached, even where they differ from your guidance; fix only obvious filler and false starts. Do not add, correct or comment on anything. Return plain text only, with no headings, commentary or markdown.",
+          text: buildTranscriptPrompt(note),
         },
       ],
-      temperature: 0.1,
+      temperature: 0,
       maxOutputTokens: 32768,
       timeoutMs: 240000,
       maxAttempts: 2,

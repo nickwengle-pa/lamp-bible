@@ -932,8 +932,10 @@ export default function VesselApp() {
       <main className="flex-1 min-w-0 w-full lg:pl-64 pb-24 lg:pb-8">
         <div className="w-full max-w-full px-3.5 sm:px-8 py-5 sm:py-8">
           {/* Active background recording/draft banner when navigating to Bible or other tabs */}
+          {/* While recording, the floating bubble does this job on every screen. */}
           {activeTab !== "record" &&
-            (recorderStatus.isRecording || recorderStatus.hasUnsaved) && (
+            !recorderStatus.isRecording &&
+            recorderStatus.hasUnsaved && (
               <div className="max-w-5xl mx-auto mb-4 rounded-2xl bg-[#FAF4E8] dark:bg-[#251E15] border border-[#DFC9A3] dark:border-[#4A3A22] px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2 min-w-0">
                   <span
@@ -1045,6 +1047,8 @@ export default function VesselApp() {
               onNoteUpdated={handleNoteUpdated}
               onNotice={setSaveNotice}
               onOpenSettings={() => setSettingsOpen(true)}
+              isVisible={activeTab === "record"}
+              onShowRecorder={() => setActiveTab("record")}
               onRecordingStatusChange={setRecorderStatus}
             />
           </div>
