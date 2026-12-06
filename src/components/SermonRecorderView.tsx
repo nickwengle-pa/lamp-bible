@@ -12,13 +12,15 @@ import {
   Clock,
   Trash2,
   AlertCircle,
-  BookmarkPlus,
   Sun,
   Captions,
   FolderOpen,
   Download,
   HardDrive,
   RotateCcw,
+  Moon,
+  MoonStar,
+  MicOff,
 } from "lucide-react";
 import { AppSettings, StudyNote } from "@/lib/types";
 import { formatDuration } from "@/lib/client-api";
@@ -35,6 +37,21 @@ import {
   startRecordingSession,
   updateRecordingSeconds,
 } from "@/lib/recording-store";
+import { plainTextToSafeHtml, richHtmlToPlainText, sanitizeRichNoteHtml } from "@/lib/rich-text";
+import { detectInstallPlatform } from "@/lib/install-prompt";
+import SermonNotesEditor, { SermonNotesEditorHandle } from "./sermon/SermonNotesEditor";
+import RecordingBubble from "./sermon/RecordingBubble";
+import PreRecordSheet from "./sermon/PreRecordSheet";
+import DimScreen from "./sermon/DimScreen";
+import Waveform from "./sermon/Waveform";
+import {
+  DEFAULT_RECORD_PREFS,
+  QUIET_OFF_SHORTCUT,
+  RecordPrefs,
+  loadRecordPrefs,
+  runShortcut,
+  saveRecordPrefs,
+} from "./sermon/record-prefs";
 
 interface SermonRecorderViewProps {
   settings: AppSettings;
@@ -47,6 +64,10 @@ interface SermonRecorderViewProps {
   /** Short message for the app-wide notice bar. */
   onNotice?: (message: string) => void;
   onOpenSettings: () => void;
+  /** False while another tab of the app is showing (the recorder stays mounted). */
+  isVisible?: boolean;
+  /** Brings the Record tab back on screen (used by the floating bubble). */
+  onShowRecorder?: () => void;
   onRecordingStatusChange?: (status: {
     isRecording: boolean;
     isPaused: boolean;
@@ -59,6 +80,7 @@ type SpeechRecInstance = {
   continuous: boolean;
   interimResults: boolean;
   lang: string;
+  onstart?: (() => void) | null;
   onresult: ((event: any) => void) | null;
   onerror: ((event: any) => void) | null;
   onend: (() => void) | null;
@@ -124,6 +146,8 @@ export default function SermonRecorderView({
   onNoteUpdated,
   onNotice,
   onOpenSettings,
+  isVisible = true,
+  onShowRecorder,
   onRecordingStatusChange,
 }: SermonRecorderViewProps) {
   const [title, setTitle] = useState("");
@@ -131,9 +155,26 @@ export default function SermonRecorderView({
   const [church, setChurch] = useState("");
   const [series, setSeries] = useState("");
   const [rawNotes, setRawNotes] = useState("");
+  const [rawNotesHtml, setRawNotesHtml] = useState("");
+  const rawNotesHtmlRef = useRef("");
+  const notesEditorRef = useRef<SermonNotesEditorHandle | null>(null);
+
+  // Per-device recorder choices (captions, room mic, auto dim, iPhone shortcuts)
+  const [prefs, setPrefs] = useState<RecordPrefs>(DEFAULT_RECORD_PREFS);
+  const prefsRef = useRef<RecordPrefs>(DEFAULT_RECORD_PREFS);
+  const [platform, setPlatform] = useState<"ios" | "android" | "other">("other");
+  const [checklistOpen, setChecklistOpen] = useState(false);
+  const [dimmed, setDimmed] = useState(false);
+  /** The phone has muted or taken the microphone mid-recording. */
+  const [micProblem, setMicProblem] = useState(false);
+  /** Shown after a recording ends when Do Not Disturb or Silent was ticked. */
+  const [quietReminder, setQuietReminder] = useState(false);
+  const quietConfirmedRef = useRef(false);
+  /** Finalize pressed: make the study notes as soon as the recording has stopped. */
+  const [pendingFinalize, setPendingFinalize] = useState(false);
+  const liveCaptionsEnabled = prefs.captions;
 
   // Live Captions state
-  const [liveCaptionsEnabled, setLiveCaptionsEnabled] = useState(true);
   const [liveTranscript, setLiveTranscript] = useState("");
   const [interimCaption, setInterimCaption] = useState("");
   const [captionsSupported, setCaptionsSupported] = useState(false);
@@ -148,7 +189,6 @@ export default function SermonRecorderView({
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [audioFileName, setAudioFileName] = useState<string | null>(null);
-  const [levels, setLevels] = useState<number[]>(new Array(24).fill(12));
 
   // Processing state
   const [processing, setProcessing] = useState(false);
@@ -168,7 +208,11 @@ export default function SermonRecorderView({
   const streamRef = useRef<MediaStream | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
-  const animFrameRef = useRef<number | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  /** True once the person (not the phone) has asked the recording to stop. */
+  const userStopRef = useRef(false);
+  const speechFailsRef = useRef(0);
+  const speechRetryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const wakeLockRef = useRef<any>(null);
   const speechRef = useRef<SpeechRecInstance | null>(null);
@@ -183,6 +227,28 @@ export default function SermonRecorderView({
   useEffect(() => {
     secondsRef.current = seconds;
   }, [seconds]);
+
+  useEffect(() => {
+    const saved = loadRecordPrefs();
+    prefsRef.current = saved;
+    setPrefs(saved);
+    setPlatform(detectInstallPlatform());
+  }, []);
+
+  const updatePrefs = (next: RecordPrefs) => {
+    prefsRef.current = next;
+    setPrefs(next);
+    saveRecordPrefs(next);
+  };
+
+  /** Sets the notes box from outside it (recovery, reset after saving). */
+  const applyNotesHtml = (html: string) => {
+    const safe = sanitizeRichNoteHtml(html, 50000);
+    notesEditorRef.current?.setHtml(safe);
+    rawNotesHtmlRef.current = safe;
+    setRawNotesHtml(safe);
+    setRawNotes(richHtmlToPlainText(safe));
+  };
 
   // Look for an unfinished sermon left on this device (crash, refresh, closed tab).
   useEffect(() => {
@@ -217,11 +283,12 @@ export default function SermonRecorderView({
         church,
         series,
         rawNotes,
+        rawNotesHtml,
         liveTranscript,
       });
     }, 800);
     return () => clearTimeout(t);
-  }, [draftPersistReady, userId, title, speaker, church, series, rawNotes, liveTranscript]);
+  }, [draftPersistReady, userId, title, speaker, church, series, rawNotes, rawNotesHtml, liveTranscript]);
 
   const recoverSavedSermon = ({ includeAudio = true }: { includeAudio?: boolean } = {}) => {
     const pending = pendingRecovery;
@@ -231,7 +298,9 @@ export default function SermonRecorderView({
       setSpeaker((v) => v || pending.draft!.speaker);
       setChurch((v) => v || pending.draft!.church);
       setSeries((v) => v || pending.draft!.series);
-      setRawNotes((v) => (v ? `${pending.draft!.rawNotes}\n${v}` : pending.draft!.rawNotes));
+      const draftHtml =
+        pending.draft.rawNotesHtml || plainTextToSafeHtml(pending.draft.rawNotes);
+      applyNotesHtml(`${draftHtml}${rawNotesHtmlRef.current}`);
       setLiveTranscript((v) =>
         v ? `${pending.draft!.liveTranscript} ${v}` : pending.draft!.liveTranscript
       );
@@ -300,6 +369,9 @@ export default function SermonRecorderView({
         wakeLockRef.current = await nav.wakeLock.request("screen");
         setWakeLockActive(true);
         wakeLockRef.current.addEventListener?.("release", () => {
+          // The phone drops the lock whenever the app leaves the screen;
+          // the recording watchdog asks for it again on return.
+          wakeLockRef.current = null;
           setWakeLockActive(false);
         });
       }
@@ -319,7 +391,12 @@ export default function SermonRecorderView({
   };
 
   const startLiveCaptions = () => {
-    if (!liveCaptionsEnabled) return;
+    if (!prefsRef.current.captions) return;
+    if (speechRef.current) return; // already listening
+    if (speechRetryRef.current) {
+      clearTimeout(speechRetryRef.current);
+      speechRetryRef.current = null;
+    }
     const win = window as any;
     const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
     if (!SpeechRec) return;
@@ -331,6 +408,7 @@ export default function SermonRecorderView({
       rec.lang = "en-US";
 
       rec.onresult = (event: any) => {
+        speechFailsRef.current = 0;
         let finalChunk = "";
         let interimChunk = "";
         for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -355,14 +433,18 @@ export default function SermonRecorderView({
 
       rec.onend = () => {
         setInterimCaption("");
-        // Auto-restart while recording so long 45-60 min sermons keep captioning!
-        if (isRecordingRef.current && !isPausedRef.current) {
-          try {
-            rec.start();
-          } catch {
-            // ignore
-          }
-        }
+        if (speechRef.current !== rec) return; // stopped on purpose
+        speechRef.current = null;
+        // Captions end by themselves every minute or so, and whenever the
+        // phone borrows the microphone (keyboard dictation, Siri, a call).
+        // Start a fresh listener, backing off if the phone keeps refusing.
+        if (!isRecordingRef.current || isPausedRef.current) return;
+        const fails = speechFailsRef.current++;
+        if (fails >= 10) return; // the watchdog tries again on the next change
+        speechRetryRef.current = setTimeout(() => {
+          speechRetryRef.current = null;
+          if (isRecordingRef.current && !isPausedRef.current) startLiveCaptions();
+        }, Math.min(15000, 400 * 2 ** Math.min(fails, 6)));
       };
 
       speechRef.current = rec;
@@ -373,13 +455,61 @@ export default function SermonRecorderView({
   };
 
   const stopLiveCaptions = () => {
+    if (speechRetryRef.current) {
+      clearTimeout(speechRetryRef.current);
+      speechRetryRef.current = null;
+    }
+    const rec = speechRef.current;
+    speechRef.current = null;
     try {
-      speechRef.current?.stop();
+      rec?.stop();
     } catch {
       // ignore
     }
-    speechRef.current = null;
     setInterimCaption("");
+  };
+
+  /**
+   * Puts a live recording back on its feet after the phone interferes with it
+   * (the keyboard's dictation mic, Siri, a call, a trip to another app).
+   * Runs every couple of seconds while recording, and at once on any event
+   * that hints at trouble. `nudge` also restarts captions that gave up.
+   */
+  const healRecording = (nudge = false) => {
+    if (!isRecordingRef.current || isPausedRef.current) return;
+    const rec = mediaRecorderRef.current;
+    const track = streamRef.current?.getAudioTracks()[0];
+
+    // The phone ended the microphone for good: close the clip cleanly so the
+    // audio so far is kept (recorder.onstop explains what happened).
+    if (!track || track.readyState === "ended") {
+      if (rec && rec.state !== "inactive") {
+        try {
+          rec.stop();
+        } catch {
+          // ignore
+        }
+      }
+      return;
+    }
+
+    if (rec && rec.state === "paused") {
+      try {
+        rec.resume();
+      } catch {
+        // ignore
+      }
+    }
+    const ctx = audioCtxRef.current;
+    if (ctx && ctx.state !== "running" && ctx.state !== "closed") {
+      ctx.resume().catch(() => {});
+    }
+    setMicProblem(track.muted);
+    if (!wakeLockRef.current && !document.hidden) requestWakeLock();
+    if (!speechRef.current && !speechRetryRef.current && (nudge || speechFailsRef.current < 10)) {
+      if (nudge) speechFailsRef.current = 0;
+      startLiveCaptions();
+    }
   };
 
   const cleanupAudioResources = () => {
@@ -388,7 +518,7 @@ export default function SermonRecorderView({
     stopLiveCaptions();
     releaseWakeLock();
     if (timerRef.current) clearInterval(timerRef.current);
-    if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
+    analyserRef.current = null;
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
@@ -399,11 +529,39 @@ export default function SermonRecorderView({
     }
   };
 
-  const startRecording = async () => {
+  const startRecording = async (quietConfirmed = false) => {
     setError(null);
+    setChecklistOpen(false);
+    setQuietReminder(false);
+    setMicProblem(false);
+    quietConfirmedRef.current = quietConfirmed;
+    userStopRef.current = false;
+    speechFailsRef.current = 0;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // Phones clean up microphone audio as if it were a phone call, which
+      // thins out a voice coming from across a room through a PA. Room mode
+      // asks for the plain microphone (still mono, still level-boosted).
+      const room = prefsRef.current.roomMic;
+      const wanted: MediaTrackConstraints = {
+        channelCount: 1,
+        autoGainControl: true,
+        echoCancellation: !room,
+        noiseSuppression: !room,
+      };
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: wanted });
+      } catch (err) {
+        if ((err as DOMException)?.name !== "OverconstrainedError") throw err;
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
       streamRef.current = stream;
+      const micTrack = stream.getAudioTracks()[0];
+      if (micTrack) {
+        micTrack.addEventListener("mute", () => healRecording());
+        micTrack.addEventListener("unmute", () => healRecording(true));
+        micTrack.addEventListener("ended", () => healRecording());
+      }
 
       // Keep phone screen awake during church!
       await requestWakeLock();
@@ -414,33 +572,32 @@ export default function SermonRecorderView({
       const analyser = audioCtx.createAnalyser();
       analyser.fftSize = 64;
       source.connect(analyser);
-      const dataArray = new Uint8Array(analyser.frequencyBinCount);
+      analyserRef.current = analyser; // read by <Waveform>, a few times a second
 
-      const updateWaveform = () => {
-        analyser.getByteFrequencyData(dataArray);
-        const bars: number[] = [];
-        for (let i = 0; i < 24; i++) {
-          const val = dataArray[i % dataArray.length] || 0;
-          bars.push(Math.max(10, Math.min(100, Math.round((val / 255) * 100))));
-        }
-        setLevels(bars);
-        animFrameRef.current = requestAnimationFrame(updateWaveform);
-      };
-      updateWaveform();
-
-      // 24 kbps Opus keeps a 60-minute sermon to ~10.8 MB with crisp voice clarity!
-      const preferredMime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+      // 32 kbps Opus keeps a 60-minute sermon to about 14 MB and gives the
+      // transcriber noticeably more of the voice to work with than 24 kbps.
+      // AAC (older iPhones) needs about twice the bitrate for the same quality.
+      const canRecord = (mime: string) => MediaRecorder.isTypeSupported(mime);
+      const preferredMime = canRecord("audio/webm;codecs=opus")
         ? "audio/webm;codecs=opus"
-        : MediaRecorder.isTypeSupported("audio/webm")
+        : canRecord("audio/webm")
         ? "audio/webm"
+        : canRecord("audio/mp4")
+        ? "audio/mp4"
         : "";
 
       const recorder = preferredMime
         ? new MediaRecorder(stream, {
             mimeType: preferredMime,
-            audioBitsPerSecond: 24000,
+            audioBitsPerSecond: preferredMime.startsWith("audio/mp4") ? 64000 : 32000,
           })
         : new MediaRecorder(stream);
+
+      // The clip from before (if any) is replaced by this one.
+      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+      setAudioBlob(null);
+      setAudioUrl(null);
+      setAudioFileName(null);
 
       // A new clip replaces the one in memory, so drop that clip's backup too.
       if (recSessionIdRef.current) {
@@ -489,7 +646,18 @@ export default function SermonRecorderView({
         }
         setBackupActive(false);
         cleanupAudioResources();
-        setLevels(new Array(24).fill(12));
+        setMicProblem(false);
+        setDimmed(false);
+        if (quietConfirmedRef.current) setQuietReminder(true);
+        if (!userStopRef.current) {
+          // The phone stopped it, not the person.
+          setIsRecording(false);
+          setIsPaused(false);
+          setPendingFinalize(false);
+          setError(
+            `Your phone stopped the microphone at ${formatDuration(finalSeconds) || "0:00"} (another app or a call took it). Everything up to then is safe below: make study notes from it, or download it before you record again.`
+          );
+        }
       };
 
       mediaRecorderRef.current = recorder;
@@ -509,7 +677,6 @@ export default function SermonRecorderView({
       cleanupAudioResources();
       setIsRecording(false);
       setIsPaused(false);
-      setLevels(new Array(24).fill(12));
       setError(
         "Microphone permission was denied or unavailable. You can still upload an audio file or type your live sermon notes below."
       );
@@ -535,6 +702,7 @@ export default function SermonRecorderView({
   };
 
   const stopRecording = () => {
+    userStopRef.current = true;
     isRecordingRef.current = false;
     isPausedRef.current = false;
     stopLiveCaptions();
@@ -582,10 +750,50 @@ export default function SermonRecorderView({
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  const insertTimestamp = () => {
-    const stamp = `[${formatDuration(seconds) || "0:00"}] `;
-    setRawNotes((prev) => (prev ? `${prev}\n${stamp}` : stamp));
+  /** Finalize: stop the recording, then make the study notes straight away. */
+  const finalizeRecording = () => {
+    setPendingFinalize(true);
+    stopRecording();
   };
+
+  // Watchdog: keep a live recording healthy without the person noticing.
+  useEffect(() => {
+    if (!isRecording) return;
+    const id = setInterval(() => healRecording(), 2500);
+    const nudge = () => healRecording(true);
+    const onVisible = () => {
+      if (!document.hidden) nudge();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", nudge);
+    // Leaving the notes box is when the keyboard (and its mic key) goes away.
+    document.addEventListener("focusout", nudge);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", nudge);
+      document.removeEventListener("focusout", nudge);
+    };
+    // healRecording only reads refs, so one subscription per recording is right.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isRecording]);
+
+  // Auto Dim: black out the screen after 45 seconds without a touch.
+  useEffect(() => {
+    if (!isRecording || !prefs.autoDim || dimmed) return;
+    let t = setTimeout(() => setDimmed(true), 45000);
+    const reset = () => {
+      clearTimeout(t);
+      t = setTimeout(() => setDimmed(true), 45000);
+    };
+    window.addEventListener("pointerdown", reset, true);
+    window.addEventListener("keydown", reset, true);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("pointerdown", reset, true);
+      window.removeEventListener("keydown", reset, true);
+    };
+  }, [isRecording, prefs.autoDim, dimmed]);
 
   const handleGenerate = async () => {
     if (!audioBlob && !rawNotes.trim() && !liveTranscript.trim()) {
@@ -595,10 +803,7 @@ export default function SermonRecorderView({
       return;
     }
     if (isRecording) {
-      stopRecording();
-      setError(
-        "Stopped recording — click 'Make study notes' again to process."
-      );
+      finalizeRecording();
       return;
     }
 
@@ -611,6 +816,7 @@ export default function SermonRecorderView({
       if (church.trim()) form.append("church", church.trim());
       if (series.trim()) form.append("series", series.trim());
       if (rawNotes.trim()) form.append("rawNotes", rawNotes.trim());
+      if (rawNotesHtml) form.append("rawNotesHtml", rawNotesHtml);
       if (liveTranscript.trim())
         form.append("liveTranscript", liveTranscript.trim());
       if (seconds > 0) form.append("durationSeconds", String(seconds));
@@ -659,7 +865,7 @@ export default function SermonRecorderView({
       setSpeaker("");
       setChurch("");
       setSeries("");
-      setRawNotes("");
+      applyNotesHtml("");
       setLiveTranscript("");
       setInterimCaption("");
       clearUserRecordings(userId);
@@ -676,6 +882,14 @@ export default function SermonRecorderView({
       setProcessing(false);
     }
   };
+
+  // Finalize pressed while recording: run once the clip has been put together.
+  useEffect(() => {
+    if (!pendingFinalize || isRecording || !audioBlob) return;
+    setPendingFinalize(false);
+    handleGenerate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingFinalize, isRecording, audioBlob]);
 
   /** The full transcript is written in a second, slower request after the notes. */
   const requestTranscript = async (
@@ -759,6 +973,68 @@ export default function SermonRecorderView({
         </div>
       )}
 
+      {quietReminder && !isRecording && (
+        <div className="rounded-2xl bg-[#FAF4E8] dark:bg-[#251E15] border border-[#DFC9A3] dark:border-[#4A3A22] p-4 flex flex-col sm:flex-row sm:items-center gap-3 text-sm text-[#5F4114] dark:text-[#E8C98F]">
+          <MoonStar className="w-5 h-5 shrink-0" />
+          <p className="flex-1">
+            Recording finished. Remember to turn Do Not Disturb off and your ringer back on.
+          </p>
+          <div className="flex gap-2">
+            {platform === "ios" && prefs.shortcutsReady && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuietReminder(false);
+                  runShortcut(QUIET_OFF_SHORTCUT);
+                }}
+                className="px-3.5 py-2 rounded-xl bg-[#9A6B24] hover:bg-[#7B531A] text-white text-xs font-semibold"
+              >
+                Turn Off Quiet Mode
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setQuietReminder(false)}
+              className="px-3.5 py-2 rounded-xl border border-[#DFC9A3] dark:border-[#4A3A22] text-xs font-medium hover:bg-[#F3E6CC] dark:hover:bg-[#33281A]"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      )}
+
+      <PreRecordSheet
+        open={checklistOpen}
+        platform={platform}
+        captionsSupported={captionsSupported}
+        prefs={prefs}
+        onPrefsChange={updatePrefs}
+        onCancel={() => setChecklistOpen(false)}
+        onStart={(quietConfirmed) => startRecording(quietConfirmed)}
+      />
+
+      {isRecording && !dimmed && (
+        <RecordingBubble
+          timeLabel={formatDuration(seconds) || "0:00"}
+          isPaused={isPaused}
+          micProblem={micProblem}
+          onOpenRecorder={isVisible ? undefined : onShowRecorder}
+          onTogglePause={togglePause}
+          onSave={stopRecording}
+          onFinalize={finalizeRecording}
+          onDim={() => setDimmed(true)}
+        />
+      )}
+
+      {isRecording && dimmed && (
+        <DimScreen
+          timeLabel={formatDuration(seconds) || "0:00"}
+          isPaused={isPaused}
+          micProblem={micProblem}
+          onWake={() => setDimmed(false)}
+        />
+      )}
+
       {/* Recorder Console Card */}
       <div className="rounded-3xl bg-[#FDFCFA] dark:bg-[#1D1A17] border border-[#E6DCCB] dark:border-[#2F2A24] p-6 sm:p-8 shadow-sm">
         <div className="flex flex-col items-center text-center">
@@ -812,7 +1088,7 @@ export default function SermonRecorderView({
                 type="button"
                 onClick={() => {
                   const next = !liveCaptionsEnabled;
-                  setLiveCaptionsEnabled(next);
+                  updatePrefs({ ...prefs, captions: next });
                   if (isRecording && !isPaused) {
                     if (next) startLiveCaptions();
                     else stopLiveCaptions();
@@ -831,26 +1107,27 @@ export default function SermonRecorderView({
           </div>
 
           {/* Live Waveform */}
-          <div className="h-14 flex items-center justify-center gap-1.5 w-full max-w-md mb-6">
-            {levels.map((lvl, idx) => (
-              <div
-                key={idx}
-                className={`w-1.5 rounded-full transition-all duration-100 ${
-                  isRecording && !isPaused
-                    ? "bg-[#9A6B24] dark:bg-[#DFB164]"
-                    : "bg-[#DFD5C5] dark:bg-[#342E28]"
-                }`}
-                style={{ height: `${Math.max(12, lvl)}%` }}
-              />
-            ))}
-          </div>
+          <Waveform
+            analyserRef={analyserRef}
+            live={isRecording && !isPaused && !dimmed && isVisible}
+          />
+
+          {isRecording && micProblem && (
+            <p
+              role="status"
+              className="mb-5 inline-flex items-center gap-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 px-3.5 py-2 text-xs font-medium text-amber-900 dark:text-amber-100"
+            >
+              <MicOff className="w-4 h-4 shrink-0" />
+              Your phone took the microphone. Lamp picks it back up by itself as soon as the phone lets go.
+            </p>
+          )}
 
           {/* Controls */}
           <div className="flex flex-wrap items-center justify-center gap-3">
             {!isRecording ? (
               <>
                 <button
-                  onClick={startRecording}
+                  onClick={() => setChecklistOpen(true)}
                   className="relative px-6 py-3.5 rounded-2xl bg-[#9A6B24] hover:bg-[#7B531A] text-white font-semibold text-sm shadow-md inline-flex items-center gap-2.5 transition"
                 >
                   <Mic className="w-5 h-5" />
@@ -897,6 +1174,14 @@ export default function SermonRecorderView({
                 >
                   <Square className="w-4 h-4 fill-current" />
                   Finish Recording
+                </button>
+
+                <button
+                  onClick={() => setDimmed(true)}
+                  className="px-5 py-3 rounded-2xl border border-[#DFD5C5] dark:border-[#36302A] hover:bg-[#F2ECE1] dark:hover:bg-[#2A2520] text-sm font-medium inline-flex items-center gap-2 transition"
+                >
+                  <Moon className="w-4 h-4" />
+                  Dim Screen
                 </button>
               </>
             )}
@@ -1025,25 +1310,18 @@ export default function SermonRecorderView({
         </div>
 
         <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label className="text-xs font-medium text-[#6B635B] dark:text-[#A39A90]">
-              Your notes
-            </label>
-            <button
-              type="button"
-              onClick={insertTimestamp}
-              className="inline-flex items-center gap-1 text-xs font-medium text-[#9A6B24] dark:text-[#DFB164] hover:underline"
-            >
-              <BookmarkPlus className="w-3.5 h-3.5" />
-              Drop Timestamp ({formatDuration(seconds) || "0:00"})
-            </button>
-          </div>
-          <textarea
-            value={rawNotes}
-            onChange={(e) => setRawNotes(e.target.value)}
-            rows={7}
-            placeholder="Jot down verses mentioned, quotes that stood out, or rough bullet points as you listen. Lamp AI blends your personal notes, live captions, and full sermon audio into a polished study guide..."
-            className="w-full rounded-2xl border border-[#DFD5C5] dark:border-[#36302A] bg-[#FAF7F2] dark:bg-[#141210] p-4 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#B88435]/40"
+          <p className="text-xs font-medium text-[#6B635B] dark:text-[#A39A90] mb-1.5">
+            Your Notes
+          </p>
+          <SermonNotesEditor
+            ref={notesEditorRef}
+            timestampLabel={formatDuration(seconds) || "0:00"}
+            placeholder="Jot down verses, quotes that stood out, or rough points as you listen. Lamp blends your notes with the sermon audio into a study guide."
+            onChange={({ html, plainText }) => {
+              rawNotesHtmlRef.current = html;
+              setRawNotesHtml(html);
+              setRawNotes(plainText);
+            }}
           />
         </div>
 
@@ -1062,12 +1340,12 @@ export default function SermonRecorderView({
             {processing ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                Making study notes…
+                Making Study Notes…
               </>
             ) : (
               <>
                 <Sparkles className="w-4 h-4" />
-                Make study notes
+                Make Study Notes
               </>
             )}
           </button>

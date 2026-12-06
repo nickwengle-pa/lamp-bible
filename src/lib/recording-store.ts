@@ -34,6 +34,8 @@ export interface SermonDraftFields {
   church: string;
   series: string;
   rawNotes: string;
+  /** Formatted version of rawNotes (safe HTML). Absent in drafts saved before formatting existed. */
+  rawNotesHtml?: string;
   liveTranscript: string;
 }
 
@@ -301,6 +303,7 @@ export async function loadSermonDraft(
       church: record.church || "",
       series: record.series || "",
       rawNotes: record.rawNotes || "",
+      rawNotesHtml: record.rawNotesHtml || "",
       liveTranscript: record.liveTranscript || "",
       updatedAt: record.updatedAt,
     };

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sanitizeRichNoteHtml } from "@/lib/rich-text";
 import { callGemini, GeminiPart, resolveApiKey, resolveModel } from "@/lib/gemini";
 import { createNote } from "@/lib/storage";
 import { getSessionUser } from "@/lib/auth";
@@ -56,6 +57,7 @@ export async function POST(request: Request) {
     let church = "";
     let series = "";
     let rawNotes = "";
+    let rawNotesHtml = "";
     let liveTranscript = "";
     let durationSeconds: number | undefined;
     let audioPart: GeminiPart | null = null;
@@ -68,6 +70,7 @@ export async function POST(request: Request) {
       church = String(form.get("church") || "");
       series = String(form.get("series") || "");
       rawNotes = String(form.get("rawNotes") || "");
+      rawNotesHtml = String(form.get("rawNotesHtml") || "");
       liveTranscript = String(form.get("liveTranscript") || "");
       const dur = Number(form.get("durationSeconds") || 0);
       if (dur > 0) durationSeconds = dur;
@@ -228,6 +231,9 @@ Do NOT include a transcript: it is produced separately.`;
         ? aiData.reflectionQuestions
         : [],
       personalNotes: rawNotes.trim() || "",
+      // Formatting typed while recording (bold, highlights, lists), made safe.
+      personalNotesHtml:
+        (rawNotes.trim() && sanitizeRichNoteHtml(rawNotesHtml, 50000)) || undefined,
       // The full audio transcript is written by /api/ai/sermon/transcript afterwards.
       transcript: liveTranscript.trim() || undefined,
       durationSeconds,

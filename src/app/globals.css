@@ -397,3 +397,8 @@
     animation: none;
   }
 }
+
+/* Live sermon notes: keep highlighted words readable in dark mode while typing. */
+.dark .lamp-sermon-notes [style*="background-color"]:not([style*="transparent"]) {
+  color: #1c1917;
+}
